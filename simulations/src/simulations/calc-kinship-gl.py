@@ -1,5 +1,6 @@
-import gzip
 import argparse
+import hashlib
+import gzip
 import subprocess
 from pathlib import Path
 import shutil
@@ -71,7 +72,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
 
 if __name__ == '__main__':
 
-    random_seed = 0x136f8bf6e0d7d68f03bf7b8c855c7ec4
+    random_seed = 0x1fab56ee315a6aeb7cb4c58c7a85bb61
 
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
@@ -84,8 +85,11 @@ if __name__ == '__main__':
 
     threads = args.threads if args.threads > 0 else None
 
+    digest = hashlib.shake_128(args.dir.encode("utf-8")).digest(16)
+    context_seed = int.from_bytes(digest)
+
     # https://numpy.org/doc/stable/reference/random/parallel.html#seedsequence-spawning
-    seed_seq = np.random.SeedSequence(args.seed)
+    seed_seq = np.random.SeedSequence([context_seed, args.seed])
 
     base_dir = Path(args.dir)
 

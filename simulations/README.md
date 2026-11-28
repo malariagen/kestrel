@@ -1,4 +1,10 @@
-To get setup
+## Install Tools
+
+Run `tools.sh` to build all tools needed.
+
+
+## Simulated Data
+
 
 ```
 uv sync
@@ -6,16 +12,23 @@ source .venv/bin/active
 cd src/simulations
 ```
 
-## Simulate AnoGam 3L
+### AnoGam
 
 ```
-python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L-100k --ne 100000 -r 5
-python simulate-gl.py 3L-100k --depths=1,5,10,20,30
-python calc-kinship.py 3L-100k -p 20 -k 16 -t 516
-python analyze-results 3L-100k
+python simulate-gt.py 49364325 1.3e-8 3.5e-9 2L AnoGam-10k --ne 10000 -r 5
+python simulate-gt.py 61545105 1.3e-8 3.5e-9 2R AnoGam-10k --ne 10000 -r 5
+python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L AnoGam-10k --ne 10000 -r 5
+python simulate-gt.py 53200684 1.6e-8 3.5e-9 3R AnoGam-10k --ne 10000 -r 5
+
+ls -d AnoGam-10k/* | xargs -P 0 -I % bcftools concat -Oz -o %AnoGam.vcf.gz %2L.vcf.gz %2R.vcf.gz %3L.vcf.gz %3R.vcf.gz
+ls -d AnoGam-10k/* | xargs -P 0 -I % python subsample-vcf.py %AnoGam.vcf.gz %GT.vcf.gz 100000 -d 1000
+
+python simulate-gl.py AnoGam-10k --depths=1,5,10,20,30
+python calc-kinship-gl.py AnoGam-10k -p 20 -k 16 -t 516
+python analyze-sim.py AnoGam-10k
 ```
 
-To simulate HomSap 22:
+### HomSap
 
 ```
 python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L-100k --ne 100000 -r 5
@@ -24,7 +37,7 @@ python calc-kinship.py HomSap22 -p 20 -k 16 -t 516
 python analyze-results HomSap22
 ```
 
-## Real AnoGam
+### Real AnoGam
 
 Run `download-vcf.ipynb`. Then
 

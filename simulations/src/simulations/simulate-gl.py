@@ -1,5 +1,6 @@
 import argparse
 import gzip
+import hashlib
 import subprocess
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -27,12 +28,12 @@ def simulate(rep_dir, seed_seq, depths, error_rate):
 
 if __name__ == '__main__':
 
-    random_seed = 0x136f8bf6e0d7d68f03bf7b8c855c7ec4
+    random_seed = 0x45d9621aead158de76971f8cb45e4441
 
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
     p.add_argument("-s", "--seed", type=int, default=random_seed, help="random seed")
-    p.add_argument("-p", "--threads", type=int, default=-1, help="number of threads to use for simulations")
+    p.add_argument("-t", "--threads", type=int, default=-1, help="number of threads to use for simulations")
     p.add_argument("-d", "--depths", type=lambda x: [int(d) for d in x.split(",")], help="list of depths to simulate")
     p.add_argument("-e", "--error-rate", type=float, default=0.001, help="probability of a read error")
 
@@ -40,8 +41,11 @@ if __name__ == '__main__':
 
     threads = args.threads if args.threads > 0 else None
 
+    digest = hashlib.shake_128(args.dir.encode("utf-8")).digest(16)
+    context_seed = int.from_bytes(digest)
+
     # https://numpy.org/doc/stable/reference/random/parallel.html#seedsequence-spawning
-    seed_seq = np.random.SeedSequence(args.seed)
+    seed_seq = np.random.SeedSequence([context_seed, args.seed])
 
     base_dir = Path(args.dir)
 

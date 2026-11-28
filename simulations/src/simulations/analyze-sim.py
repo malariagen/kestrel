@@ -10,16 +10,30 @@ irels = ["ifs", "ihs", "ifc", "iur"]
 orels = ["ofs", "ohs", "ofc", "our"]
 rels = irels + orels
 
-def parse_true(infile):
-    df = pd.read_csv(infile, sep='\t')
+def tvd(p, q):
+    return np.sum(np.abs(p - q)) / 2.0
 
-    jac = dict()
+def parse_true(rep_dir):
+    jac = {rel: np.zeros(9) for rel in rels}
+    kin = {rel: 0.0 for rel in rels}
+
+    # We need to iterate over all the contigs and count up the IBD modes for each
+    for infile in Path(rep_dir).glob("*.tsv"):
+        df = pd.read_csv(infile, sep='\t')
+
+        for rel in rels:
+            match = (df['rel'] == rel)
+            cols = [f'jacquard{i}' for i in range(1, 10)]
+            jac[rel] += df.loc[match, cols].to_numpy().flatten()
+            kin[rel] += float(df.loc[match, 'kinship'].item())
+
+    # Then normalize to turn it into probabilities
     for rel in rels:
-        match = (df['rel'] == rel)
-        cols = [f'jacquard{i}' for i in range(1, 10)]
-        jac[rel] = df.loc[match, cols].to_numpy().flatten()
+        s = np.sum(jac[rel])
+        jac[rel] /= s
+        kin[rel] /= s
 
-    return jac
+    return jac, kin
 
 def parse_ngsrelate(infile):
     df = pd.read_csv(infile, sep='\t')
@@ -27,33 +41,31 @@ def parse_ngsrelate(infile):
     indices = { "ifs": (0, 1), "ihs": (2, 3), "ifc": (4, 5), "iur": (6, 7), "ofs": (8, 9), "ohs": (10, 11), "ofc": (12, 13), "our": (14, 15) }
 
     jac = dict()
+    kin = dict()
+    iters = dict()
     for (rel, pair) in indices.items():
         match = (df['a'] == pair[0]) & (df['b'] == pair[1])
         cols = [f'J{i}' for i in range(1, 10)]
         jac[rel] = df.loc[match, cols].to_numpy().flatten()
-
-    iters = dict()
-    for (rel, pair) in indices.items():
-        match = (df['a'] == pair[0]) & (df['b'] == pair[1])
+        kin[rel] = float(df.loc[match, 'theta'].item())
         iters[rel] = float(df.loc[match, 'nIter'].item())
 
-    return jac, iters
+    return jac, kin, iters
 
 def parse_kestrel(infile):
     df = pd.read_csv(infile, sep='\t')
 
     jac = dict()
+    kin = dict()
+    iters = dict()
     for rel in rels:
         match = (df['sample1'] == f"{rel}0") & (df['sample2'] == f"{rel}1")
         cols = [f'jacquard{i}' for i in range(1, 10)]
         jac[rel] = df.loc[match, cols].to_numpy().flatten()
-
-    iters = dict()
-    for rel in rels:
-        match = (df['sample1'] == f"{rel}0") & (df['sample2'] == f"{rel}1")
+        kin[rel] = float(df.loc[match, "kinship"].item())
         iters[rel] = float(df.loc[match, "iterations"].item())
 
-    return jac, iters
+    return jac, kin, iters
 
 def process_reps(base_dir):
     records = []
@@ -61,18 +73,14 @@ def process_reps(base_dir):
     rep_dirs = [path for path in base_path.iterdir() if path.is_dir()]
 
     for rep_dir in rep_dirs:
-        tjac = parse_true(f"{rep_dir}/ibd.tsv")
-        tkin = {rel: kinship(tjac[rel]) for rel in rels}
+        true_jac, true_kin = parse_true(rep_dir)
 
         depth_dirs = [path for path in rep_dir.iterdir() if path.is_dir()]
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 
-            njac, ngs_iter = parse_ngsrelate(f"{depth_dir}/ngsrelate.tsv")
-            kjac, kes_iter = parse_kestrel(f"{depth_dir}/kestrel.tsv")
-
-            nkin = np.array([kinship(njac[rel]) for rel in rels])
-            kkin = np.array([kinship(kjac[rel]) for rel in rels])
+            ngs_jac, ngs_kin, ngs_iter = parse_ngsrelate(f"{depth_dir}/ngsrelate.tsv")
+            kes_jac, kes_kin, kes_iter = parse_kestrel(f"{depth_dir}/kestrel.tsv")
 
             for rel in rels:
                 records.append({
@@ -81,37 +89,32 @@ def process_reps(base_dir):
                     "rel": rel,
                     "tool": "true",
                     "iterations": 0,
-                    "kinship": tkin[rel],
+                    "kinship": true_kin[rel],
                     "jac_tvd": 0.0,
                     "kin_abs_err": 0.0
-                } | {f"jac{i+1}": tjac[rel][i] for i in range(9)}
-                               )
+                } | {f"jac{i+1}": true_jac[rel][i] for i in range(9)})
 
-                ngs_kin = kinship(njac[rel])
                 records.append({
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
                     "tool": "ngsrelate",
                     "iterations": ngs_iter[rel],
-                    "kinship": ngs_kin,
-                    "jac_tvd": tvd(tjac[rel], njac[rel]),
-                    "kin_abs_err":  np.abs(tkin[rel] - ngs_kin)
-                } | {f"jac{i+1}": njac[rel][i] for i in range(9)}
-                               )
+                    "kinship": ngs_kin[rel],
+                    "jac_tvd": tvd(true_jac[rel], ngs_jac[rel]),
+                    "kin_abs_err":  np.abs(true_kin[rel] - ngs_kin[rel])
+                } | {f"jac{i+1}": ngs_jac[rel][i] for i in range(9)})
 
-                kestrel_kin = kinship(kjac[rel])
                 records.append({
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
                     "tool": "kestrel",
                     "iterations": kes_iter[rel],
-                    "kinship": kestrel_kin,
-                    "jac_tvd": tvd(tjac[rel], kjac[rel]),
-                    "kin_abs_err":  np.abs(tkin[rel] - kestrel_kin)
-                } | {f"jac{i+1}": kjac[rel][i] for i in range(9)}
-                               )
+                    "kinship": kes_kin[rel],
+                    "jac_tvd": tvd(true_jac[rel], kes_jac[rel]),
+                    "kin_abs_err":  np.abs(true_kin[rel] - kes_kin[rel])
+                } | {f"jac{i+1}": kes_jac[rel][i] for i in range(9)})
 
     return pd.DataFrame(records)
 
@@ -169,11 +172,10 @@ if __name__ == '__main__':
 
     sns.set_theme(style="whitegrid", font_scale=1.1)
 
-    # Color palette including true, kestrel, and ngsrelate
     cb_palette = {
-        "true": "#E69F00",
+        "true": "#009E73",
+        "ngsrelate": "#E69F00",
         "kestrel": "#56B4E9",
-        "ngsrelate": "#009E73"
     }
 
     rel_order = ["ifs", "ihs", "ifc", "iur", "ofs", "ohs", "ofc", "our"]
@@ -195,16 +197,17 @@ if __name__ == '__main__':
         #aspect=1.2
 )
 
-    g.set_axis_labels("Coverage", "Kinship")
+    g.set_axis_labels("Read Depth", "Kinship")
     g.set_titles(col_template="Relationship: {col_name}")
-    g.fig.suptitle("Kinship Coefficient Distributions Across Coverage Depths", y=1.03, fontsize=16, fontweight="bold")
+    g.fig.suptitle("Kinship Coefficient Distributions Across Read Depths", y=1.03, fontsize=16, fontweight="bold")
 
-    plt.savefig(f"kinship_distribution_{args.dir}.png", bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_distribution.pdf", bbox_inches="tight")
 
     sns.set_theme(style="whitegrid", font_scale=1.1)
 
     g = sns.relplot(
-        data=df,
+        data=df[df["tool"] != "true"],
         x="depth",
         y="kin_abs_err",
         hue="tool",
@@ -228,5 +231,6 @@ if __name__ == '__main__':
     g.set_titles(col_template="Relationship: {col_name}")
     g.fig.suptitle("Kinship Coefficient Error Comparison (Mean ± SD)", y=1.03, fontsize=16, fontweight="bold")
 
-    plt.savefig(f"kinship_error_{args.dir}.png", bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_error_.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_error_.pdf", bbox_inches="tight")
 
