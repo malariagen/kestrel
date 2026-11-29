@@ -2,8 +2,9 @@
 set -euxo pipefail
 
 htslib() {
-    git clone -b 1.25 https://github.com/samtools/htslib.git --recurse-submodules
+    git clone https://github.com/samtools/htslib.git --recurse-submodules || true
     cd htslib
+    git checkout 1.25
     autoreconf -i
     ./configure
     make
@@ -11,8 +12,9 @@ htslib() {
 }
 
 vcfgl() {
-    git clone -b v1.3.0 https://github.com/isinaltinkaya/vcfgl.git
+    git clone https://github.com/isinaltinkaya/vcfgl.git || true
     cd vcfgl
+    git checkout v1.3.0
     sed -i 's/^LIBS :=.*/& -ldeflate/' Makefile
     make HTSSRC=../htslib
     cp vcfgl $HOME/.local/bin
@@ -20,8 +22,9 @@ vcfgl() {
 }
 
 angsd() {
-    git clone -b 0.944 https://github.com/ANGSD/angsd.git
+    git clone https://github.com/ANGSD/angsd.git || true
     cd angsd
+    git checkout 0.944
     sed -i 's/^LIBS =.*/& -ldeflate/' Makefile
     sed -i 's/^LIBS =.*/& -ldeflate/' misc/Makefile
     make HTSSRC=../htslib
@@ -30,8 +33,9 @@ angsd() {
 }
 
 ngsrelate() {
-    git clone -b v2.3.1 https://github.com/ANGSD/NgsRelate.git
+    git clone https://github.com/ANGSD/NgsRelate.git || true
     cd NgsRelate
+    git checkout v2.3.1
     sed -i 's/^LDLIBS_COMMON :=.*/& -lcrypto -ldeflate/' Makefile
     make HTSSRC=../htslib
     cp ngsRelate $HOME/.local/bin

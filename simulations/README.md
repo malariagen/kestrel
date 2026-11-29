@@ -1,10 +1,8 @@
 ## Install Tools
 
-Run `tools.sh` to build all tools needed.
+On Ubuntu, install required dependencies with `sudo apt install build-essential autoconf libbz2-dev liblzma-dev libdeflate-dev` (other platforms are similar). Then run `tools.sh` to build all tools needed.
 
-
-## Simulated Data
-
+Afterwards, to setup the Python tools for simulations:
 
 ```
 uv sync
@@ -12,13 +10,16 @@ source .venv/bin/active
 cd src/simulations
 ```
 
+
+## Simulated Data
+
 ### AnoGam
 
 ```
-python simulate-gt.py 49364325 1.3e-8 3.5e-9 2L AnoGam-10k --ne 10000 -r 5
-python simulate-gt.py 61545105 1.3e-8 3.5e-9 2R AnoGam-10k --ne 10000 -r 5
-python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L AnoGam-10k --ne 10000 -r 5
-python simulate-gt.py 53200684 1.6e-8 3.5e-9 3R AnoGam-10k --ne 10000 -r 5
+python simulate-gt.py 49364325 1.3e-8 3.5e-9 2L AnoGam-10k --ne 10000 -r 50
+python simulate-gt.py 61545105 1.3e-8 3.5e-9 2R AnoGam-10k --ne 10000 -r 50
+python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L AnoGam-10k --ne 10000 -r 50
+python simulate-gt.py 53200684 1.6e-8 3.5e-9 3R AnoGam-10k --ne 10000 -r 50
 
 ls -d AnoGam-10k/* | xargs -P 0 -I % bcftools concat -Oz -o %AnoGam.vcf.gz %2L.vcf.gz %2R.vcf.gz %3L.vcf.gz %3R.vcf.gz
 ls -d AnoGam-10k/* | xargs -P 0 -I % python subsample-vcf.py %AnoGam.vcf.gz %GT.vcf.gz 100000 -d 1000
