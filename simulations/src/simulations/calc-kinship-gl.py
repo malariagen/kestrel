@@ -1,9 +1,10 @@
 import argparse
-import hashlib
 import gzip
+import hashlib
+import os
+import shutil
 import subprocess
 from pathlib import Path
-import shutil
 
 import numpy as np
 
@@ -77,13 +78,11 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
     p.add_argument("-s", "--seed", type=int, default=random_seed, help="random seed")
-    p.add_argument("-p", "--threads", type=int, default=-1, help="number of threads to use for simulations")
+    p.add_argument("-p", "--threads", type=int, default=os.cpu_count(), help="number of threads to use for simulations")
     p.add_argument("-k", "--samples-keep", type=int, default=16, help="number of samples to keep for analysis")
     p.add_argument("-t", "--samples-total", type=int, help="total number of samples")
 
     args = p.parse_args()
-
-    threads = args.threads if args.threads > 0 else None
 
     digest = hashlib.shake_128(args.dir.encode("utf-8")).digest(16)
     context_seed = int.from_bytes(digest)
@@ -97,7 +96,7 @@ if __name__ == '__main__':
 
     with ResourceTracker():
         for (rep_dir, seq) in zip(rep_dirs, seed_seq.spawn(len(rep_dirs))):
-            calculate(rep_dir, seq, threads, args.samples_keep, args.samples_total)
+            calculate(rep_dir, seq, args.threads, args.samples_keep, args.samples_total)
 
 
 # angsd -vcf-gl AnoGam-2L-GL.vcf.gz -domajorminor 1 -domaf 1 -doGlf 3 -out sim
