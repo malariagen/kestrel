@@ -49,7 +49,7 @@ if __name__ == '__main__':
 
     base_dir = Path(args.dir)
 
-    rep_dirs = [path for path in base_dir.iterdir() if path.is_dir()]
+    rep_dirs = sorted([path for path in base_dir.iterdir() if path.is_dir()])
 
     num_reps = len(rep_dirs)
 

@@ -54,7 +54,7 @@ def load_same_group_pairs(tsv_path):
 def process_reps(base_dir, same_group_pairs):
     records = []
     base_path = Path(base_dir)
-    rep_dirs = [path for path in base_path.iterdir() if path.is_dir()]
+    rep_dirs = sorted([path for path in base_path.iterdir() if path.is_dir()])
 
     gt_dfs = []
     gl_dfs = []
@@ -68,7 +68,7 @@ def process_reps(base_dir, same_group_pairs):
         kes_gt = kes_gt.assign(repetition=rep_dir.name, tool='kestrel')
         gt_dfs.append(kes_gt)
 
-        depth_dirs = [path for path in rep_dir.iterdir() if path.is_dir()]
+        depth_dirs = sorted([path for path in rep_dir.iterdir() if path.is_dir()])
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 

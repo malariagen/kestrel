@@ -43,7 +43,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
 
     rng = np.random.default_rng(seed_seq)
 
-    depth_dirs = [path for path in rep_dir.iterdir() if path.is_dir()]
+    depth_dirs = sorted([path for path in rep_dir.iterdir() if path.is_dir()])
 
     for depth_dir in depth_dirs:
         print(f"Calculating {depth_dir}...")
@@ -92,7 +92,7 @@ if __name__ == '__main__':
 
     base_dir = Path(args.dir)
 
-    rep_dirs = [path for path in base_dir.iterdir() if path.is_dir()]
+    rep_dirs = sorted([path for path in base_dir.iterdir() if path.is_dir()])
 
     with ResourceTracker():
         for (rep_dir, seq) in zip(rep_dirs, seed_seq.spawn(len(rep_dirs))):
