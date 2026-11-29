@@ -1,4 +1,5 @@
-#!/usr/bin/bash -eoux pipefail
+#!/usr/bin/bash
+set -euxo pipefail
 
 htslib() {
     git clone -b 1.25 https://github.com/samtools/htslib.git --recurse-submodules
@@ -37,8 +38,12 @@ ngsrelate() {
     cd ..
 }
 
+kestrel() {
+    uv tool install kestrel-popgen
+}
+
 htslib
 vcfgl
 angsd
 ngsrelate
-# TODO kestrel
+kestrel
