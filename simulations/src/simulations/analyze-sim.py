@@ -10,6 +10,12 @@ irels = ["ifs", "ihs", "ifc", "iur"]
 orels = ["ofs", "ohs", "ofc", "our"]
 rels = irels + orels
 
+cb_palette = {
+    "True": "#009E73",
+    "NgsRelate": "#E69F00",
+    "Kestrel": "#56B4E9",
+}
+
 def tvd(p, q):
     return np.sum(np.abs(p - q)) / 2.0
 
@@ -87,7 +93,7 @@ def process_reps(base_dir):
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
-                    "tool": "true",
+                    "Tool": "True",
                     "iterations": 0,
                     "kinship": true_kin[rel],
                     "jac_tvd": 0.0,
@@ -98,7 +104,7 @@ def process_reps(base_dir):
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
-                    "tool": "ngsrelate",
+                    "Tool": "NgsRelate",
                     "iterations": ngs_iter[rel],
                     "kinship": ngs_kin[rel],
                     "jac_tvd": tvd(true_jac[rel], ngs_jac[rel]),
@@ -109,7 +115,7 @@ def process_reps(base_dir):
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
-                    "tool": "kestrel",
+                    "Tool": "Kestrel",
                     "iterations": kes_iter[rel],
                     "kinship": kes_kin[rel],
                     "jac_tvd": tvd(true_jac[rel], kes_jac[rel]),
@@ -121,7 +127,7 @@ def process_reps(base_dir):
 def print_tables(df, tool):
     print(tool)
 
-    df_tool = df[df["tool"] == tool]
+    df_tool = df[df["Tool"] == tool]
 
     tvd_table = df_tool.pivot_table(
         index="rel",
@@ -157,6 +163,94 @@ def print_tables(df, tool):
     print("Average iterations")
     print(iter_table.round(4))
 
+def plot_kinship(df):
+    sns.set_theme(style="ticks", font_scale=1.1)
+
+    expected_kinship = {
+        "ifs": 0.375,
+        "ihs": 0.3125,
+        "ifc": 0.25,
+        "iur": 0.0,
+        "ofs": 0.25,
+        "ohs": 0.125,
+        "ofc": 0.125,
+        "our": 0.0
+    }
+
+    g = sns.catplot(
+        data=df,
+        x="depth_str",
+        y="kinship",
+        hue="Tool",
+        hue_order=["True", "Kestrel", "NgsRelate"],
+        palette=cb_palette,
+        col="rel",
+        col_order=rel_labels.values(),
+        col_wrap=4,
+        kind="box",
+        height=3.5,
+        aspect=1.2
+    )
+
+    for rel_key, col_title in rel_labels.items():
+        ax = g.axes_dict[col_title]
+        ax.axhline(
+            y=expected_kinship[rel_key],
+            color="#B22222",
+            #color="black",
+            linestyle="--",
+            linewidth=1.5,
+            #alpha=0.8,
+        )
+
+    g.set_axis_labels("Read Depth", "Kinship")
+    g.set_titles(col_template="{col_name}")
+    g.fig.suptitle("Kinship Coefficient Distributions Across Read Depths", y=1.03, fontsize=16, fontweight="bold")
+
+    plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_distribution.pdf", bbox_inches="tight")
+
+def plot_kinship_error(df):
+
+    sns.set_theme(style="ticks", font_scale=1.1)
+
+    g = sns.relplot(
+        data=df[df["Tool"] != "True"],
+        x="depth",
+        y="kin_abs_err",
+        hue="Tool",
+        style="Tool",
+        markers={"Kestrel": "o", "NgsRelate": "s"},
+        dashes={"Kestrel": (2, 2), "NgsRelate": ""},
+        hue_order=["Kestrel", "NgsRelate"],
+        palette=cb_palette,
+        col="rel",
+        col_order=rel_labels.values(),
+        col_wrap=4,
+        kind="line",
+        linewidth=2.5,
+        markersize=7,
+        errorbar=("ci", 95),
+        height=3.5,
+        aspect=1.2,
+        seed=10
+    )
+
+    for ax in g.axes.flat:
+        if ax.lines:
+            ax.lines[0].set_zorder(10)
+        if ax.collections:
+            ax.collections[0].set_zorder(5)
+
+    g.set_axis_labels("Read Depth", "Absolute Kinship Error")
+    g.set_titles(col_template="{col_name}")
+    g.fig.suptitle("Kinship Coefficient Error Across Read Depths (Mean ± 95% CI)", y=1.03, fontsize=16, fontweight="bold")
+
+    plt.savefig(f"{args.dir}/kinship_error.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_error.pdf", bbox_inches="tight")
+    plt.close(g.fig)
+
+
 if __name__ == '__main__':
 
     p = argparse.ArgumentParser()
@@ -164,73 +258,25 @@ if __name__ == '__main__':
     args = p.parse_args()
 
     df = process_reps(args.dir)
-    print_tables(df, "ngsrelate")
-    print_tables(df, "kestrel")
+    print_tables(df, "NgsRelate")
+    print_tables(df, "Kestrel")
 
     df = df.sort_values(by="depth")
     df["depth_str"] = df["depth"].astype(str) + "x"
 
-    sns.set_theme(style="whitegrid", font_scale=1.1)
-
-    cb_palette = {
-        "true": "#009E73",
-        "ngsrelate": "#E69F00",
-        "kestrel": "#56B4E9",
+    rel_labels = {
+        "ifs": "Inbred Full Siblings",
+        "ihs": "Inbred Half Siblings",
+        "ifc": "Inbred Double First Cousins",
+        "iur": "Inbred and Unrelated",
+        "ofs": "Outbred Full Siblings",
+        "ohs": "Outbred Half Siblings",
+        "ofc": "Outbred Double First Cousins", 
+        "our": "Outbred and Unrelated",
     }
 
-    rel_order = ["ifs", "ihs", "ifc", "iur", "ofs", "ohs", "ofc", "our"]
+    df = df.assign(rel=lambda d: d["rel"].replace(rel_labels))
 
-    g = sns.catplot(
-        data=df,
-        x="depth_str",
-        y="kinship",
-        hue="tool",
-        hue_order=["true", "kestrel", "ngsrelate"],
-        palette=cb_palette,
-        col="rel",
-        col_order=rel_order,
-        col_wrap=4,
-        kind="strip",
-        #inner="quartile",
-        #cut=0,
-        #height=3.5,
-        #aspect=1.2
-)
-
-    g.set_axis_labels("Read Depth", "Kinship")
-    g.set_titles(col_template="Relationship: {col_name}")
-    g.fig.suptitle("Kinship Coefficient Distributions Across Read Depths", y=1.03, fontsize=16, fontweight="bold")
-
-    plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
-    plt.savefig(f"{args.dir}/kinship_distribution.pdf", bbox_inches="tight")
-
-    sns.set_theme(style="whitegrid", font_scale=1.1)
-
-    g = sns.relplot(
-        data=df[df["tool"] != "true"],
-        x="depth",
-        y="kin_abs_err",
-        hue="tool",
-        style="tool",            # Adds distinct line styles and markers per tool
-        markers={"kestrel": "o", "ngsrelate": "s"},  # Circle vs Square
-        dashes={"kestrel": "", "ngsrelate": (2, 2)},  # Solid vs Dashed line
-        hue_order=["kestrel", "ngsrelate"],
-        palette=cb_palette,
-        col="rel",
-        col_order=rel_order,
-        col_wrap=4,
-        kind="line",
-        linewidth=2.5,
-        markersize=7,
-        errorbar="sd",
-        height=3.5,
-        aspect=1.2
-    )
-
-    g.set_axis_labels("Coverage Depth", "Kinship Absolute Error")
-    g.set_titles(col_template="Relationship: {col_name}")
-    g.fig.suptitle("Kinship Coefficient Error Comparison (Mean ± SD)", y=1.03, fontsize=16, fontweight="bold")
-
-    plt.savefig(f"{args.dir}/kinship_error_.png", dpi=300, bbox_inches="tight")
-    plt.savefig(f"{args.dir}/kinship_error_.pdf", bbox_inches="tight")
+    plot_kinship(df)
+    plot_kinship_error(df)
 
