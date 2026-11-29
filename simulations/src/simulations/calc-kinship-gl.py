@@ -66,7 +66,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
         with open(f"{depth_dir}/ngsrelate.out", "w") as f:
             subprocess.run(ngsrelate, check=True, text=True, stdout=f, stderr=f)
 
-        kestrel = ["kestrel", "-s", f"{samples_keep}", "-p", f"{threads}", f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
+        kestrel = ["kestrel", "-s", f"{samples_keep}", "-t", f"{threads}", "-f", "GL", f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
         print(" ".join(kestrel))
         with open(f"{depth_dir}/kestrel.out", "w") as f:
             subprocess.run(kestrel, check=True, text=True, stdout=f, stderr=f)
