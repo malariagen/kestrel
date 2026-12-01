@@ -57,3 +57,6 @@ results <- do.call(rbind, lapply(names(pedigrees), function(rel_name) {
 print(basicRelationships)
 # inbred we calculate ourselves
 print(results)
+# for inbred and unrelated:
+# Inbreeding of each individual = kinship of parents = 1/4
+# So odds of each state are (1/4 + 3/4)*(1/4 + 3/4)

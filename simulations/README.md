@@ -1,6 +1,6 @@
 ## Install Tools
 
-On Ubuntu, install required dependencies with `sudo apt install bcftools build-essential autoconf libbz2-dev liblzma-dev libdeflate-dev` (other platforms are similar). Then run `tools.sh` to build all tools needed.
+On Debian and Ubuntu, install required dependencies with `sudo apt install bcftools build-essential autoconf libbz2-dev liblzma-dev libdeflate-dev` (other platforms are similar). Then run `tools.sh` to build all tools needed.
 
 Afterwards, to setup the Python tools for simulations:
 
@@ -9,7 +9,6 @@ uv sync
 source .venv/bin/active
 cd src/simulations
 ```
-
 
 ## Simulated Data
 
@@ -32,26 +31,29 @@ python analyze-sim.py AnoGam-10k
 ### HomSap
 
 ```
-python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L-100k --ne 100000 -r 5
-python simulate-gl.py HomSap22 --depths=1,5,10,20,30
-python calc-kinship.py HomSap22 -p 20 -k 16 -t 516
-python analyze-results HomSap22
+python simulate-gt.py 248956422 1.15235e-08 1.29e-08 1 HomSap --ne 10000 -r 50
+ls -d HomSap/* | xargs -P 0 -I % python subsample-vcf.py %/1.vcf.gz %/GT.vcf.gz 100000 -d 1000
+python simulate-gl.py HomSap --depths=1,5,10,20,30
+python calc-kinship-gl.py HomSap -k 16 -t 516
+python analyze-sim.py HomSap
 ```
 
-### Real AnoGam
+## Real Data
 
-Run `download-vcf.ipynb`. Then
+### AnoGam
+
+Run `download-vcf.ipynb` to download the VCF files. Then
 
 ```
 bcftools concat -Oz -o GAARD.vcf.gz GAARD-2L.vcf.gz GAARD-2R.vcf.gz GAARD-3L.vcf.gz GAARD-3R.vcf.gz
-python subsample-vcf.py GAARD.vcf.gz 100000 GAARD-100k -r 1 -d 1000
+python subsample-vcf.py GAARD.vcf.gz 100000 GAARD-100k/0/GT.vcf.gz -d 1000
 python simulate-gl.py GAARD-100k --depths=1,5,10,20,30
-python calc-kinship-gt.py GAARD-100k -p 20 -k 238 -t 238
-python calc-kinship-gl.py GAARD-100k -p 20 -k 238 -t 238
-python analyze-results 3L-GAARD-100k
+python calc-kinship-gt.py GAARD-100k -k 238 -t 238
+python calc-kinship-gl.py GAARD-100k -k 238 -t 238
+python analyze-real.py 3L-GAARD-100k
 ```
 
-For real HomSap 22
+### HomSap
 
 ```
 wget https://storage.googleapis.com/gcp-public-data--gnomad/release/3.1.2/vcf/genomes/gnomad.genomes.v3.1.2.sites.chr22.vcf.bgz
