@@ -30,12 +30,14 @@ pub trait Arith: Copy {
 pub trait Lane: Copy + Default + Sync {
     const N: usize;
 
-    type Reg : LoadStore<Self>;
+    type Reg : LoadStore<Self> + Vectorize;
 
     // TODO use Index
     fn get(&self, i: usize) -> f64;
     fn set(&mut self, i: usize, val: f64);
+}
 
+pub trait Vectorize {
     // Inspired by
     // https://docs.rs/fearless_simd/latest/fearless_simd/trait.Simd.html#tymethod.vectorize
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R;

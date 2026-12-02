@@ -1,6 +1,6 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, Lane, LoadStore};
+use crate::simd::{Arith, Lane, LoadStore, Vectorize};
 
 #[repr(align(32))]
 #[derive(Clone, Copy, Debug)]
@@ -20,7 +20,9 @@ impl Lane for Avx2Lane {
     fn set(&mut self, i: usize, val: f64) {
         self.0[i] = val;
     }
+}
 
+impl Vectorize for __m256d {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
         #[target_feature(enable = "avx2,fma,bmi1,bmi2,lzcnt")]
         fn inner<F: FnOnce() ->R, R>(f: F) -> R {

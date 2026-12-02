@@ -1,4 +1,4 @@
-use crate::{algebra::{Matrix, Vector}, jacquard::{grad_hess::compute_jacquard_grad_hess, objective::compute_jacquard_obj}, lanevector::LaneVector, log::Log, simd::{Arith, Lane}, sqp::{GradHess, Objective}};
+use crate::{algebra::{Matrix, Vector}, jacquard::{grad_hess::compute_jacquard_grad_hess, objective::compute_jacquard_obj}, lanevector::LaneVector, log::Log, simd::{Arith, Lane, Vectorize}, sqp::{GradHess, Objective}};
 
 mod grad_hess;
 mod objective;
@@ -9,13 +9,13 @@ pub struct JacquardCoefficientData<'a, L: Lane> {
 
 impl<L: Lane> Objective<9> for JacquardCoefficientData<'_, L> where L::Reg: Arith + Log {
     fn objective(&self, x: &Vector<9>, eps: f64) -> f64 {
-        L::vectorize(#[inline(always)] || compute_jacquard_obj(&self.lv, x, eps))
+        L::Reg::vectorize(#[inline(always)] || compute_jacquard_obj(&self.lv, x, eps))
 
     }
 }
 
 impl<L: Lane> GradHess<9> for JacquardCoefficientData<'_, L> where L::Reg: Arith {
     fn grad_hess(&self, x: &Vector<9>, eps: f64) -> (Vector<9>, Matrix<9>) {
-        L::vectorize(#[inline(always)] || compute_jacquard_grad_hess(&self.lv, x, eps))
+        L::Reg::vectorize(#[inline(always)] || compute_jacquard_grad_hess(&self.lv, x, eps))
     }
 }

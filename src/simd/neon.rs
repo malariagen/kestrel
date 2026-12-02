@@ -1,6 +1,6 @@
 use core::arch::aarch64::*;
 
-use crate::arith::{Arith, Lane, LoadStore};
+use crate::arith::{Arith, Lane, LoadStore, Vectorize};
 
 #[repr(align(16))]
 #[derive(Clone, Copy, Debug)]
@@ -20,7 +20,9 @@ impl Lane for NeonLane {
     fn set(&mut self, i: usize, val: f64) {
         self.0[i] = val;
     }
+}
 
+impl Vectorize for float64x2_t {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
         #[target_feature(enable = "neon")]
         fn inner<F: FnOnce() ->R, R>(f: F) -> R {

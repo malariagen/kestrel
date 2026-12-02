@@ -1,6 +1,6 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, Lane, LoadStore};
+use crate::simd::{Arith, Lane, LoadStore, Vectorize};
 
 #[repr(align(64))]
 #[derive(Clone, Copy, Debug)]
@@ -19,14 +19,6 @@ impl Lane for Avx512Lane {
     #[inline(always)]
     fn set(&mut self, i: usize, val: f64) {
         self.0[i] = val;
-    }
-
-    fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
-        #[target_feature(enable = "avx512f,avx512bw,avx512cd,avx512dq,avx512vl")]
-        fn inner<F: FnOnce() ->R, R>(f: F) -> R {
-            f()
-        }
-        unsafe { inner(f)}
     }
 }
 
@@ -103,5 +95,15 @@ impl Arith for __m512d {
     #[inline(always)]
     fn radd(self) -> f64 {
         unsafe { _mm512_reduce_add_pd(self) }
+    }
+}
+
+impl Vectorize for __m512d {
+    fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
+        #[target_feature(enable = "avx512f,avx512bw,avx512cd,avx512dq,avx512vl")]
+        fn inner<F: FnOnce() ->R, R>(f: F) -> R {
+            f()
+        }
+        unsafe { inner(f)}
     }
 }

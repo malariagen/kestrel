@@ -15,7 +15,7 @@ use paralight::{
 };
 
 use crate::{
-    algebra::{Matrix, Vector, sum_to_one}, allele::{grad_hess::AlleleGradHess, objective::AlleleObjective}, lanevector::LaneVector, simd::Lane, sqp::{self, GradHess, Objective, Tuneables}, vcf::{AlleleFrequencies, GenotypeLikelihoods},
+    algebra::{Matrix, Vector, sum_to_one}, allele::{grad_hess::AlleleGradHess, objective::AlleleObjective}, lanevector::LaneVector, simd::{Lane, Vectorize}, sqp::{self, GradHess, Objective, Tuneables}, vcf::{AlleleFrequencies, GenotypeLikelihoods},
 };
 
 struct AlleleFrequencyData<'a, L: Lane, const G: usize> {
@@ -24,13 +24,13 @@ struct AlleleFrequencyData<'a, L: Lane, const G: usize> {
 
 impl<L: AlleleObjective<A, G>, const A: usize, const G: usize> Objective<A> for AlleleFrequencyData<'_, L, G> {
     fn objective(&self, x: &Vector<A>, eps: f64) -> f64 {
-        L::vectorize(#[inline(always)] || L::compute_objective(self.lv, &x, eps))
+        L::Reg::vectorize(#[inline(always)] || L::compute_objective(self.lv, &x, eps))
     }
 }
 
 impl<L: AlleleGradHess<A, G>, const A: usize, const G: usize> GradHess<A> for AlleleFrequencyData<'_, L, G> {
     fn grad_hess(&self, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>) {
-        L::vectorize(#[inline(always)] || L::compute_grad_hess(self.lv, &x, eps))
+        L::Reg::vectorize(#[inline(always)] || L::compute_grad_hess(self.lv, &x, eps))
     }
 }
 

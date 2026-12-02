@@ -12,7 +12,7 @@ use paralight::{
 use lockfree_progress_bar::ProgressBar;
 
 use crate::{
-    algebra::{Matrix, Vector, add, dot, mul, scale_div}, cls::{self}, conditional::{IIS_2, IIS_3, IIS_4}, jacquard::JacquardCoefficientData, lanevector::{LaneVector, LaneVectorBuilder}, log::Log, mixture::{calculate_mixture_component_matrix, calculate_mixture_component_matrix2}, quadratic::compute_gram_matrix, simd::{Arith, Lane}, sqp::{self, GradHess, Objective, Tuneables, estimate_condition_number}, vcf::{AlleleFrequencies, Genotypes}, wrapper::GlAf,
+    algebra::{Matrix, Vector, add, dot, mul, scale_div}, cls::{self}, conditional::{IIS_2, IIS_3, IIS_4}, jacquard::JacquardCoefficientData, lanevector::{LaneVector, LaneVectorBuilder}, log::Log, mixture::{calculate_mixture_component_matrix, calculate_mixture_component_matrix2}, quadratic::compute_gram_matrix, simd::{Arith, Lane, Vectorize}, sqp::{self, GradHess, Objective, Tuneables, estimate_condition_number}, vcf::{AlleleFrequencies, Genotypes}, wrapper::GlAf,
 };
 
 // We consume the input array so it gets dropped
@@ -96,7 +96,7 @@ pub fn calculate_relatedness_coefficients_gl<L: Lane>(
                     let like4_y = glaf.gl4.sample(y);
                     let mut builder = LaneVectorBuilder::new(buffer);
 
-                    L::vectorize(#[inline(always)] || {
+                    L::Reg::vectorize(#[inline(always)] || {
                         calculate_mixture_component_matrix2(glaf.af2.lanes(), like2_x.0, like2_y.0, &mut builder);
                         calculate_mixture_component_matrix(&IIS_3, glaf.af3.lanes(), like3_x.0, like3_y.0, &mut builder);
                         calculate_mixture_component_matrix(&IIS_4, glaf.af4.lanes(), like4_x.0, like4_y.0, &mut builder);
@@ -316,5 +316,5 @@ fn compute_quadratic_matrix<L: Lane>(
 
     builder.finish(true);
 
-    L::vectorize(#[inline(always)] || compute_gram_matrix(&lv, num_variants))
+    L::Reg::vectorize(#[inline(always)] || compute_gram_matrix(&lv, num_variants))
 }
