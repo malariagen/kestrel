@@ -27,7 +27,7 @@ pub trait Arith<T>: Copy {
     fn radd(self) -> T;
 }
 
-pub trait Lane<T>: Copy + Default + Sync {
+pub trait Lane<T>: Copy + Sync {
     const N: usize;
 
     type Reg : LoadStore<Self> + Vectorize;
@@ -35,6 +35,7 @@ pub trait Lane<T>: Copy + Default + Sync {
     // TODO use Index
     fn get(&self, i: usize) -> T;
     fn set(&mut self, i: usize, val: T);
+    fn zero() -> Self;
 }
 
 pub trait Vectorize {

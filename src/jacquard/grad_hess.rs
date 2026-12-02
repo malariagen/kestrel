@@ -47,7 +47,7 @@ fn compute_grad_hess_lane<L: Lane<f64>>(
     eps: f64,
 ) -> ([f64; 9], [f64; 45]) where L::Reg: Arith<f64> {
     // Hmm, in theory we could make individual variables for each g, h element
-    let mut g = [L::default(); 9];
+    let mut g = [L::zero(); 9];
 
     // Upper triangular Hessian accumulators stored in row-major order:
     // Row 0: h[0..9]   (h00..h08)
@@ -59,7 +59,7 @@ fn compute_grad_hess_lane<L: Lane<f64>>(
     // Row 6: h[39..42] (h66..h68)
     // Row 7: h[42..44] (h77..h78)
     // Row 8: h[44]     (h88)
-    let mut h = [L::default(); 45];
+    let mut h = [L::zero(); 45];
 
     // Register allocation:
     // - 1 for one (though this can be broadcasted as a constant)
@@ -70,7 +70,7 @@ fn compute_grad_hess_lane<L: Lane<f64>>(
 
     // A block = [Lane; 9]
     // This is one tile
-    let mut scaled_column_buf = [[L::default(); 9]; BLOCKS];
+    let mut scaled_column_buf = [[L::zero(); 9]; BLOCKS];
 
     let (tiles, partial_tile) = blocks.as_chunks::<BLOCKS>();
 

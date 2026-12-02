@@ -49,7 +49,7 @@ pub fn calculate_mixture_component_matrix<L: Lane<f64>, M: Lane<f64>, const A: u
             }
         }
 
-        let mut out = [L::default(); 9];
+        let mut out = [L::zero(); 9];
 
         for k in 0..9 {
             a[k].store(&mut out[k]);
@@ -226,7 +226,7 @@ fn mixture_row2<L: Lane<f64>, M: Lane<f64>>(
         a[8] = g.fma(q2.mul(q2), a[8]);
     }
 
-    let mut out = [L::default(); 9];
+    let mut out = [L::zero(); 9];
 
     for k in 0..9 {
         a[k].store(&mut out[k]);

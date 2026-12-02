@@ -20,6 +20,11 @@ impl Lane for NeonLane {
     fn set(&mut self, i: usize, val: f64) {
         self.0[i] = val;
     }
+
+    #[inline(always)]
+    fn zero() -> Self {
+        Self([0.0; Self::N])
+    }
 }
 
 impl Vectorize for float64x2_t {
@@ -29,13 +34,6 @@ impl Vectorize for float64x2_t {
             f()
         }
         unsafe { inner(f)}
-    }
-}
-
-impl Default for NeonLane {
-    #[inline(always)]
-    fn default() -> Self {
-        Self([0.0; Self::N])
     }
 }
 

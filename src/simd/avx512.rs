@@ -20,11 +20,9 @@ impl Lane<f64> for Avx512Lane {
     fn set(&mut self, i: usize, val: f64) {
         self.0[i] = val;
     }
-}
 
-impl Default for Avx512Lane {
     #[inline(always)]
-    fn default() -> Self {
+    fn zero() -> Self {
         Self([0.0; Self::N])
     }
 }

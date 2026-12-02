@@ -23,7 +23,7 @@ impl<L: Lane<f64>, const G: usize> LaneArray2<L, G> {
         let num_lanes = num_sites / L::N;
         let num_rem = num_sites % L::N;
 
-        let lanes = vec![[L::default(); G]; nums_samples * num_lanes];
+        let lanes = vec![[L::zero(); G]; nums_samples * num_lanes];
         let rem = vec![[0.0; G]; nums_samples * num_rem];
 
         LaneArray2 {

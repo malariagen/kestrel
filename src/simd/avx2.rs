@@ -20,6 +20,11 @@ impl Lane<f64> for Avx2Lane {
     fn set(&mut self, i: usize, val: f64) {
         self.0[i] = val;
     }
+
+    #[inline(always)]
+    fn zero() -> Self {
+        Self([0.0; Self::N])
+    }
 }
 
 impl Vectorize for __m256d {
@@ -29,13 +34,6 @@ impl Vectorize for __m256d {
             f()
         }
         unsafe { inner(f)}
-    }
-}
-
-impl Default for Avx2Lane {
-    #[inline(always)]
-    fn default() -> Self {
-        Self([0.0; Self::N])
     }
 }
 

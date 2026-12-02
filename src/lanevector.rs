@@ -45,7 +45,7 @@ impl<L: Lane<f64>, const R: usize> LaneVector<L, R> {
         self.rem.clear();
 
         let mut curr_row = 0;
-        let mut block = [L::default(); R];
+        let mut block = [L::zero(); R];
 
         for row in rows {
             if row.iter().any(|f| f.is_nan()) {
@@ -90,7 +90,7 @@ impl<'a, L: Lane<f64>, const R: usize> LaneVectorBuilder<'a, L, R> {
         lv.rem.clear();
         Self {
             lv,
-            block: [L::default(); R],
+            block: [L::zero(); R],
             curr_row: 0,
         }
     }

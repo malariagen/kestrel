@@ -14,6 +14,11 @@ impl Lane<f64> for f64 {
     fn set(&mut self, _i: usize, val: f64) {
         *self = val;
     }
+
+    #[inline(always)]
+    fn zero() -> Self {
+        0.0
+    }
 }
 
 impl Vectorize for f64 {
