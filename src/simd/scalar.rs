@@ -1,6 +1,6 @@
 use crate::simd::{Arith, Lane, LoadStore, Vectorize};
 
-impl Lane for f64 {
+impl Lane<f64> for f64 {
     const N: usize = 1;
 
     type Reg = f64;

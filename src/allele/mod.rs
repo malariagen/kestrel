@@ -18,7 +18,7 @@ use crate::{
     algebra::{Matrix, Vector, sum_to_one}, allele::{grad_hess::AlleleGradHess, objective::AlleleObjective}, lanevector::LaneVector, simd::{Lane, Vectorize}, sqp::{self, GradHess, Objective, Tuneables}, vcf::{AlleleFrequencies, GenotypeLikelihoods},
 };
 
-struct AlleleFrequencyData<'a, L: Lane, const G: usize> {
+struct AlleleFrequencyData<'a, L: Lane<f64>, const G: usize> {
     lv: &'a LaneVector<L, G>
 }
 

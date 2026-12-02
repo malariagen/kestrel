@@ -6,7 +6,7 @@ use crate::{
 };
 
 #[inline(always)]
-pub fn compute_jacquard_obj<L: Lane>(
+pub fn compute_jacquard_obj<L: Lane<f64>>(
     p_mat: &LaneVector<L, 9>,
     x: &Vector<9>,
     eps: f64,
@@ -20,7 +20,7 @@ pub fn compute_jacquard_obj<L: Lane>(
 }
 
 #[inline(always)]
-fn compute_obj_lane<L: Lane>(blocks: &[[L; 9]], x: &[f64; 9], eps: f64) -> f64
+fn compute_obj_lane<L: Lane<f64>>(blocks: &[[L; 9]], x: &[f64; 9], eps: f64) -> f64
 where L::Reg: Arith + Log  {
     // 9
     let zx: [L::Reg; 9] = std::array::from_fn(|i| L::Reg::set(x[i]));

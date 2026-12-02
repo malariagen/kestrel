@@ -6,7 +6,7 @@ use crate::{
 };
 
 #[inline(always)]
-pub fn calculate_mixture_component_matrix<L: Lane, M: Lane, const A: usize, const G: usize>(
+pub fn calculate_mixture_component_matrix<L: Lane<f64>, M: Lane<f64>, const A: usize, const G: usize>(
     all_joint_genotypes: &MIis<G>,
     allele_frequencies: &[[L; A]],
     likelihoods_x: &[[L; G]],
@@ -60,7 +60,7 @@ pub fn calculate_mixture_component_matrix<L: Lane, M: Lane, const A: usize, cons
 }
 
 #[inline(always)]
-pub fn calculate_mixture_component_matrix2<L: Lane, M: Lane>(
+pub fn calculate_mixture_component_matrix2<L: Lane<f64>, M: Lane<f64>>(
     allele_frequencies: &[[L; 2]],
     likelihoods_x: &[[L; 3]],
     likelihoods_y: &[[L; 3]],
@@ -93,7 +93,7 @@ pub fn calculate_mixture_component_matrix2<L: Lane, M: Lane>(
 // We don't have analogous mixture_row3 and mixture_row4 functions since those have 36 and 100 cases respectively,
 // and the compiler struggles to optimize that. Hence leave those to the general function.
 #[inline(always)]
-fn mixture_row2<L: Lane, M: Lane>(
+fn mixture_row2<L: Lane<f64>, M: Lane<f64>>(
     builder: &mut LaneVectorBuilder<M, 9>,
     like_x: &[L; 3],
     like_y: &[L; 3],

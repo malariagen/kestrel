@@ -12,7 +12,7 @@ use paralight::{
 use lockfree_progress_bar::ProgressBar;
 
 use crate::{
-    algebra::{Matrix, Vector, add, dot, mul, scale_div}, cls::{self}, conditional::{IIS_2, IIS_3, IIS_4}, jacquard::JacquardCoefficientData, lanevector::{LaneVector, LaneVectorBuilder}, log::Log, mixture::{calculate_mixture_component_matrix, calculate_mixture_component_matrix2}, quadratic::compute_gram_matrix, simd::{Arith, Lane, Vectorize}, sqp::{self, GradHess, Objective, Tuneables, estimate_condition_number}, vcf::{AlleleFrequencies, Genotypes}, wrapper::GlAf,
+    algebra::{Matrix, Vector, add, dot, mul, scale_div}, cls::{self}, conditional::{IIS_2, IIS_3, IIS_4}, jacquard::JacquardCoefficientData, lanevector::{LaneVector, LaneVectorBuilder}, log::Log, mixture::{calculate_mixture_component_matrix, calculate_mixture_component_matrix2}, quadratic::compute_gram_matrix, simd::{Arith, Lane, Vectorize}, sqp::{self, Tuneables, estimate_condition_number}, vcf::{AlleleFrequencies, Genotypes}, wrapper::GlAf,
 };
 
 // We consume the input array so it gets dropped
@@ -37,7 +37,7 @@ fn genotype_indices(genotypes: Array2<[u8; 2]>) -> Array2<u8> {
     Array2::from_shape_vec((num_s, num_v), indices).unwrap()
 }
 
-pub fn calculate_relatedness_coefficients_gl<L: Lane>(
+pub fn calculate_relatedness_coefficients_gl<L: Lane<f64>>(
     glaf: &GlAf<L>,
     thread_pool: &mut ThreadPool,
     iterations: NonZeroU64,
@@ -163,7 +163,7 @@ impl Default for Output {
     }
 }
 
-pub fn calculate_coefficients_gt<L: Lane>(
+pub fn calculate_coefficients_gt<L: Lane<f64>>(
     genotypes: Genotypes,
     allele_frequencies: AlleleFrequencies,
     thread_pool: &mut ThreadPool,
@@ -277,7 +277,7 @@ pub fn calculate_coefficients_gt<L: Lane>(
     nested_outputs
 }
 
-fn compute_quadratic_matrix<L: Lane>(
+fn compute_quadratic_matrix<L: Lane<f64>>(
     num_variants: usize,
     m2: &Vec<[[[f64; 9]; 3]; 3]>,
     m3: &Vec<[[[f64; 9]; 6]; 6]>,

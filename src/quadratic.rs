@@ -10,7 +10,7 @@ use crate::{
 const BLOCKS: usize = 32;
 
 #[inline(always)]
-pub fn compute_gram_matrix<L: Lane>(a_mat: &LaneVector<L, 9>, n: usize) -> Matrix<9> where L::Reg: Arith {
+pub fn compute_gram_matrix<L: Lane<f64>>(a_mat: &LaneVector<L, 9>, n: usize) -> Matrix<9> where L::Reg: Arith {
     let blocks = a_mat.lanes();
     let remainder = a_mat.rem();
 
@@ -33,7 +33,7 @@ pub fn compute_gram_matrix<L: Lane>(a_mat: &LaneVector<L, 9>, n: usize) -> Matri
 }
 
 #[inline(always)]
-fn compute_quadratic_lane<L: Lane>(blocks: &[[L; 9]]) -> [f64; 45] where L::Reg: Arith {
+fn compute_quadratic_lane<L: Lane<f64>>(blocks: &[[L; 9]]) -> [f64; 45] where L::Reg: Arith {
     // Hmm, in theory we could make individual variables for each h element
     // For 32 regs this could be done in two loops...
 
@@ -66,7 +66,7 @@ fn compute_quadratic_lane<L: Lane>(blocks: &[[L; 9]]) -> [f64; 45] where L::Reg:
 }
 
 #[inline(always)]
-fn tile_loop<L: Lane>(tile: &[[L; 9]], h: &mut [L; 45]) where L::Reg: Arith {
+fn tile_loop<L: Lane<f64>>(tile: &[[L; 9]], h: &mut [L; 45]) where L::Reg: Arith {
     // Compute first 15 elements
     {
         // Row 0

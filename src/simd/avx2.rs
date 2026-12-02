@@ -6,7 +6,7 @@ use crate::simd::{Arith, Lane, LoadStore, Vectorize};
 #[derive(Clone, Copy, Debug)]
 pub struct Avx2Lane([f64; 4]);
 
-impl Lane for Avx2Lane {
+impl Lane<f64> for Avx2Lane {
     const N: usize = 4;
 
     type Reg = __m256d;

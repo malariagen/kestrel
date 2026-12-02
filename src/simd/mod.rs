@@ -7,7 +7,7 @@ pub mod neon;
 pub mod scalar;
 pub mod simd;
 
-pub trait LoadStore<L: Lane> {
+pub trait LoadStore<L> {
     fn load(val: &L) -> Self;
     fn store(self, val: &mut L);
 }
@@ -27,14 +27,14 @@ pub trait Arith: Copy {
     fn radd(self) -> f64;
 }
 
-pub trait Lane: Copy + Default + Sync {
+pub trait Lane<T>: Copy + Default + Sync {
     const N: usize;
 
     type Reg : LoadStore<Self> + Vectorize;
 
     // TODO use Index
-    fn get(&self, i: usize) -> f64;
-    fn set(&mut self, i: usize, val: f64);
+    fn get(&self, i: usize) -> T;
+    fn set(&mut self, i: usize, val: T);
 }
 
 pub trait Vectorize {

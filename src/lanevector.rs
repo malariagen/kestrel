@@ -1,11 +1,11 @@
 use crate::simd::Lane;
 
-pub struct LaneVector<L: Lane, const R: usize> {
+pub struct LaneVector<L: Lane<f64>, const R: usize> {
     lanes: Vec<[L; R]>,
     rem: Vec<[f64; R]>,
 }
 
-impl<L: Lane, const R: usize> LaneVector<L, R> {
+impl<L: Lane<f64>, const R: usize> LaneVector<L, R> {
     pub fn empty() -> Self {
         let lane_buf = Vec::new();
         let rem_buf = Vec::with_capacity(L::N);
@@ -77,14 +77,14 @@ impl<L: Lane, const R: usize> LaneVector<L, R> {
     }
 }
 
-pub struct LaneVectorBuilder<'a, L: Lane, const R: usize> {
+pub struct LaneVectorBuilder<'a, L: Lane<f64>, const R: usize> {
     // Not a complete fan of this, but it allows usage when you can't own the lv
     lv: &'a mut LaneVector<L, R>,
     block: [L; R],
     curr_row: usize,
 }
 
-impl<'a, L: Lane, const R: usize> LaneVectorBuilder<'a, L, R> {
+impl<'a, L: Lane<f64>, const R: usize> LaneVectorBuilder<'a, L, R> {
     pub fn new(lv: &'a mut LaneVector<L, R>) -> Self {
         lv.lanes.clear();
         lv.rem.clear();
@@ -116,7 +116,7 @@ impl<'a, L: Lane, const R: usize> LaneVectorBuilder<'a, L, R> {
     }
 
     #[inline(always)]
-    pub fn push_block<M: Lane>(&mut self, block: &[M; R]) {
+    pub fn push_block<M: Lane<f64>>(&mut self, block: &[M; R]) {
         for i in 0..M::N {
             let row: [f64; R] = std::array::from_fn(|r| block[r].get(i));
             self.push(&row);

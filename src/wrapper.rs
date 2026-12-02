@@ -221,7 +221,7 @@ fn build_thread_pool(threads: Option<NonZeroUsize>) -> ThreadPool {
     pool
 }
 
-pub struct GlAf<L: Lane> {
+pub struct GlAf<L: Lane<f64>> {
     pub af2: LaneVector<L, 2>,
     pub af3: LaneVector<L, 3>,
     pub af4: LaneVector<L, 4>,
@@ -234,7 +234,7 @@ pub struct GlAf<L: Lane> {
 // Multi-allelic sites ... never again
 // This function takes ownership of the input arrays so that they are dropped as soon as we don't need them anymore
 // (They take up a lot of memory)
-fn split_gl_af<L: Lane>(genotype_likelihoods: GenotypeLikelihoods, allele_frequencies: AlleleFrequencies) -> GlAf<L> {
+fn split_gl_af<L: Lane<f64>>(genotype_likelihoods: GenotypeLikelihoods, allele_frequencies: AlleleFrequencies) -> GlAf<L> {
     let num_variants = genotype_likelihoods.variants;
     let num_samples = genotype_likelihoods.samples;
 
@@ -349,7 +349,7 @@ fn split_gl_af<L: Lane>(genotype_likelihoods: GenotypeLikelihoods, allele_freque
 
 // Some bases may be observed at a site due to read errors (even though they don't exist there)
 // So if the allele frequencies are zero then remove them
-fn remove_zero_frequencies<L: Lane, const A: usize, const G: usize>(
+fn remove_zero_frequencies<L: Lane<f64>, const A: usize, const G: usize>(
     gl: ArrayView2<[f64; G]>,
     af: &[[f64; A]],
     af2b: &mut LaneVectorBuilder<'_, L, 2>,

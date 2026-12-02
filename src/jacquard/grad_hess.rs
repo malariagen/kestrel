@@ -10,7 +10,7 @@ use crate::{
 const BLOCKS: usize = 32;
 
 #[inline(always)]
-pub fn compute_jacquard_grad_hess<L: Lane>(
+pub fn compute_jacquard_grad_hess<L: Lane<f64>>(
     p_mat: &LaneVector<L, 9>,
     x: &Vector<9>,
     eps: f64,
@@ -41,7 +41,7 @@ pub fn compute_jacquard_grad_hess<L: Lane>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane<L: Lane>(
+fn compute_grad_hess_lane<L: Lane<f64>>(
     blocks: &[[L; 9]],
     x: &[f64; 9],
     eps: f64,
@@ -87,7 +87,7 @@ fn compute_grad_hess_lane<L: Lane>(
 }
 
 #[inline(always)]
-fn tile_loop<L: Lane>(
+fn tile_loop<L: Lane<f64>>(
     tile: &[[L; 9]],
     x: &[f64; 9],
     eps: f64,

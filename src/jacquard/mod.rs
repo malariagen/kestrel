@@ -3,18 +3,18 @@ use crate::{algebra::{Matrix, Vector}, jacquard::{grad_hess::compute_jacquard_gr
 mod grad_hess;
 mod objective;
 
-pub struct JacquardCoefficientData<'a, L: Lane> {
+pub struct JacquardCoefficientData<'a, L: Lane<f64>> {
     pub lv: &'a LaneVector<L, 9>
 }
 
-impl<L: Lane> Objective<9> for JacquardCoefficientData<'_, L> where L::Reg: Arith + Log {
+impl<L: Lane<f64>> Objective<9> for JacquardCoefficientData<'_, L> where L::Reg: Arith + Log {
     fn objective(&self, x: &Vector<9>, eps: f64) -> f64 {
         L::Reg::vectorize(#[inline(always)] || compute_jacquard_obj(&self.lv, x, eps))
 
     }
 }
 
-impl<L: Lane> GradHess<9> for JacquardCoefficientData<'_, L> where L::Reg: Arith {
+impl<L: Lane<f64>> GradHess<9> for JacquardCoefficientData<'_, L> where L::Reg: Arith {
     fn grad_hess(&self, x: &Vector<9>, eps: f64) -> (Vector<9>, Matrix<9>) {
         L::Reg::vectorize(#[inline(always)] || compute_jacquard_grad_hess(&self.lv, x, eps))
     }

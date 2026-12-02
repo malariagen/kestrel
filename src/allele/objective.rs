@@ -5,33 +5,33 @@ use crate::{
     simd::{Arith, Lane, LoadStore},
 };
 
-pub trait AlleleObjective<const A: usize, const G: usize>: Lane {
+pub trait AlleleObjective<const A: usize, const G: usize>: Lane<f64> {
     fn compute_objective(likelihood_mats: &LaneVector<Self, G>, x: &Vector<A>, eps: f64) -> f64;
 }
 
-impl<T: Lane> AlleleObjective<2, 3> for T where T::Reg: Arith + Log {
+impl<L: Lane<f64>> AlleleObjective<2, 3> for L where L::Reg: Arith + Log {
     #[inline(always)]
-    fn compute_objective(likelihood_mats: &LaneVector<T, 3>, x: &Vector<2>, eps: f64) -> f64 {
+    fn compute_objective(likelihood_mats: &LaneVector<L, 3>, x: &Vector<2>, eps: f64) -> f64 {
         compute_obj_generic2(likelihood_mats, x, eps)
     }
 }
 
-impl<T: Lane> AlleleObjective<3, 6> for T where T::Reg: Arith + Log {
+impl<L: Lane<f64>> AlleleObjective<3, 6> for L where L::Reg: Arith + Log {
     #[inline(always)]
-    fn compute_objective(likelihood_mats: &LaneVector<T, 6>, x: &Vector<3>, eps: f64) -> f64 {
+    fn compute_objective(likelihood_mats: &LaneVector<L, 6>, x: &Vector<3>, eps: f64) -> f64 {
         compute_obj_generic3(likelihood_mats, x, eps)
     }
 }
 
-impl<T: Lane> AlleleObjective<4, 10> for T where T::Reg: Arith + Log {
+impl<L: Lane<f64>> AlleleObjective<4, 10> for L where L::Reg: Arith + Log {
     #[inline(always)]
-    fn compute_objective(likelihood_mats: &LaneVector<T, 10>, x: &Vector<4>, eps: f64) -> f64 {
+    fn compute_objective(likelihood_mats: &LaneVector<L, 10>, x: &Vector<4>, eps: f64) -> f64 {
         compute_obj_generic4(likelihood_mats, x, eps)
     }
 }
 
 #[inline(always)]
-fn compute_obj_generic2<L: Lane>(
+fn compute_obj_generic2<L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 3>,
     x: &Vector<2>,
     eps: f64,
@@ -48,7 +48,7 @@ fn compute_obj_generic2<L: Lane>(
 }
 
 #[inline(always)]
-fn compute_obj_generic3<L: Lane>(
+fn compute_obj_generic3<L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 6>,
     x: &Vector<3>,
     eps: f64,
@@ -65,7 +65,7 @@ fn compute_obj_generic3<L: Lane>(
 }
 
 #[inline(always)]
-fn compute_obj_generic4<L: Lane>(
+fn compute_obj_generic4<L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 10>,
     x: &Vector<4>,
     eps: f64,
@@ -82,7 +82,7 @@ fn compute_obj_generic4<L: Lane>(
 }
 
 #[inline(always)]
-fn compute_obj_lane2<L: Lane>(blocks: &[[L; 3]], x: &Vector<2>, eps: f64) -> f64 where L::Reg: Arith + Log {
+fn compute_obj_lane2<L: Lane<f64>>(blocks: &[[L; 3]], x: &Vector<2>, eps: f64) -> f64 where L::Reg: Arith + Log {
     // 4
     let mut zs = L::Reg::zero();
     let ze = L::Reg::set(eps);
@@ -112,7 +112,7 @@ fn compute_obj_lane2<L: Lane>(blocks: &[[L; 3]], x: &Vector<2>, eps: f64) -> f64
 }
 
 #[inline(always)]
-fn compute_obj_lane3<L: Lane>(blocks: &[[L; 6]], x: &Vector<3>, eps: f64) -> f64 where L::Reg: Arith + Log {
+fn compute_obj_lane3<L: Lane<f64>>(blocks: &[[L; 6]], x: &Vector<3>, eps: f64) -> f64 where L::Reg: Arith + Log {
     // 2
     let mut zs = L::Reg::zero();
     let ze = L::Reg::set(eps);
@@ -154,7 +154,7 @@ fn compute_obj_lane3<L: Lane>(blocks: &[[L; 6]], x: &Vector<3>, eps: f64) -> f64
 }
 
 #[inline(always)]
-fn compute_obj_lane4<L: Lane>(blocks: &[[L; 10]], x: &Vector<4>, eps: f64) -> f64
+fn compute_obj_lane4<L: Lane<f64>>(blocks: &[[L; 10]], x: &Vector<4>, eps: f64) -> f64
 where L::Reg: Arith + Log {
     // 2
     let mut zs = L::Reg::zero();
