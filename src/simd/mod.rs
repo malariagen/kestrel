@@ -13,9 +13,9 @@ pub trait LoadStore<L> {
 }
 
 #[allow(unused)]
-pub trait Arith: Copy {
+pub trait Arith<T>: Copy {
     fn zero() -> Self;
-    fn set(val: f64) -> Self;
+    fn set(val: T) -> Self;
     fn add(self, other: Self) -> Self;
     fn sub(self, other: Self) -> Self;
     fn mul(self, other: Self) -> Self;
@@ -24,7 +24,7 @@ pub trait Arith: Copy {
     fn fms(self, a: Self, b: Self) -> Self;
     fn fnma(self, a: Self, b: Self) -> Self;
     fn fnms(self, a: Self, b: Self) -> Self;
-    fn radd(self) -> f64;
+    fn radd(self) -> T;
 }
 
 pub trait Lane<T>: Copy + Default + Sync {

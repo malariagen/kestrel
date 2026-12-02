@@ -35,7 +35,7 @@ impl LoadStore<f64> for f64 {
     }
 }
 
-impl Arith for f64 {
+impl Arith<f64> for f64 {
     #[inline(always)]
     fn zero() -> Self {
         0.0

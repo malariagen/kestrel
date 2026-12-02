@@ -42,7 +42,7 @@ pub fn calculate_relatedness_coefficients_gl<L: Lane<f64>>(
     thread_pool: &mut ThreadPool,
     iterations: NonZeroU64,
     num_samples: Option<usize>,
-) -> Vec<Vec<Output>> where L::Reg: Arith + Log {
+) -> Vec<Vec<Output>> where L::Reg: Arith<f64> + Log {
     let n2 = glaf.af2.len();
     let n3 = glaf.af3.len();
     let n4 = glaf.af4.len();
@@ -169,7 +169,7 @@ pub fn calculate_coefficients_gt<L: Lane<f64>>(
     thread_pool: &mut ThreadPool,
     iterations: NonZeroU64,
     num_samples: Option<usize>,
-) -> Vec<Vec<Output>> where L::Reg: Arith {
+) -> Vec<Vec<Output>> where L::Reg: Arith<f64> {
     let num_samples = num_samples.unwrap_or(genotypes.samples);
     if num_samples > genotypes.samples {
         panic!("Requested samples {} exceeds total samples {}", num_samples, genotypes.samples);
@@ -282,7 +282,7 @@ fn compute_quadratic_matrix<L: Lane<f64>>(
     m2: &Vec<[[[f64; 9]; 3]; 3]>,
     m3: &Vec<[[[f64; 9]; 6]; 6]>,
     m4: &Vec<[[[f64; 9]; 10]; 10]>,
-) -> Matrix<9> where L::Reg: Arith {
+) -> Matrix<9> where L::Reg: Arith<f64> {
     let mut lv = LaneVector::<L, 9>::new(num_variants);
     let mut builder = LaneVectorBuilder::new(&mut lv);
 

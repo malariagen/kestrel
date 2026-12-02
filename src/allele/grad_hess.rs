@@ -8,21 +8,21 @@ pub trait AlleleGradHess<const A: usize, const G: usize>: Lane<f64> {
     fn compute_grad_hess(likelihood_mats: &LaneVector<Self, G>, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>);
 }
 
-impl<L: Lane<f64>> AlleleGradHess<2, 3> for L where L::Reg: Arith {
+impl<L: Lane<f64>> AlleleGradHess<2, 3> for L where L::Reg: Arith<f64> {
     #[inline(always)]
     fn compute_grad_hess(likelihood_mats: &LaneVector<Self, 3>, x: &Vector<2>, eps: f64) -> (Vector<2>, Matrix<2>) {
         compute_grad_hess_generic2(likelihood_mats, x, eps)
     }
 }
 
-impl<L: Lane<f64>> AlleleGradHess<3, 6> for L where L::Reg: Arith {
+impl<L: Lane<f64>> AlleleGradHess<3, 6> for L where L::Reg: Arith<f64> {
     #[inline(always)]
     fn compute_grad_hess(likelihood_mats: &LaneVector<Self, 6>, x: &Vector<3>, eps: f64) -> (Vector<3>, Matrix<3>) {
         compute_grad_hess_generic3(likelihood_mats, x, eps)
     }
 }
 
-impl<L: Lane<f64>> AlleleGradHess<4, 10> for L where L::Reg: Arith {
+impl<L: Lane<f64>> AlleleGradHess<4, 10> for L where L::Reg: Arith<f64> {
     #[inline(always)]
     fn compute_grad_hess(likelihood_mats: &LaneVector<Self, 10>, x: &Vector<4>, eps: f64) -> (Vector<4>, Matrix<4>) {
         compute_grad_hess_generic4(likelihood_mats, x, eps)
@@ -34,7 +34,7 @@ fn compute_grad_hess_generic2<L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 3>,
     x: &Vector<2>,
     eps: f64,
-) -> (Vector<2>, Matrix<2>) where L::Reg: Arith {
+) -> (Vector<2>, Matrix<2>) where L::Reg: Arith<f64> {
     let (bg, bh) = compute_grad_hess_lane2(likelihood_mats.lanes(), x, eps);
     let (rg, rh) = compute_grad_hess_lane2(likelihood_mats.rem(), x, eps);
 
@@ -50,7 +50,7 @@ fn compute_grad_hess_generic3<L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 6>,
     x: &Vector<3>,
     eps: f64,
-) -> (Vector<3>, Matrix<3>) where L::Reg: Arith {
+) -> (Vector<3>, Matrix<3>) where L::Reg: Arith<f64> {
     let (bg, bh) = compute_grad_hess_lane3(likelihood_mats.lanes(), x, eps);
     let (rg, rh) = compute_grad_hess_lane3(likelihood_mats.rem(), x, eps);
 
@@ -66,7 +66,7 @@ fn compute_grad_hess_generic4<L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 10>,
     x: &Vector<4>,
     eps: f64,
-) -> (Vector<4>, Matrix<4>) where L::Reg: Arith {
+) -> (Vector<4>, Matrix<4>) where L::Reg: Arith<f64> {
     let (bg, bh) = compute_grad_hess_lane4(likelihood_mats.lanes(), x, eps);
     let (rg, rh) = compute_grad_hess_lane4(likelihood_mats.rem(), x, eps);
 
@@ -109,7 +109,7 @@ fn compute_grad_hess_lane2<L: Lane<f64>>(
     blocks: &[[L; 3]],
     x: &Vector<2>,
     eps: f64,
-) -> ([f64; 2], [f64; 3]) where L::Reg: Arith {
+) -> ([f64; 2], [f64; 3]) where L::Reg: Arith<f64> {
     // 4
     let mut zg0 = L::Reg::zero();
     let mut zg1 = L::Reg::zero();
@@ -174,7 +174,7 @@ fn compute_grad_hess_lane3<L: Lane<f64>>(
     blocks: &[[L; 6]],
     x: &Vector<3>,
     eps: f64,
-) -> ([f64; 3], [f64; 6]) where L::Reg: Arith {
+) -> ([f64; 3], [f64; 6]) where L::Reg: Arith<f64> {
     // 4
     let mut zg0 = L::Reg::zero();
     let mut zg1 = L::Reg::zero();
@@ -265,7 +265,7 @@ fn compute_grad_hess_lane4<L: Lane<f64>>(
     blocks: &[[L; 10]],
     x: &Vector<4>,
     eps: f64,
-) -> ([f64; 4], [f64; 10]) where L::Reg: Arith {
+) -> ([f64; 4], [f64; 10]) where L::Reg: Arith<f64> {
     // 4
     let mut zg0 = L::Reg::zero();
     let mut zg1 = L::Reg::zero();

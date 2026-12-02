@@ -12,7 +12,7 @@ pub fn calculate_mixture_component_matrix<L: Lane<f64>, M: Lane<f64>, const A: u
     likelihoods_x: &[[L; G]],
     likelihoods_y: &[[L; G]],
     builder: &mut LaneVectorBuilder<M, 9>,
-) where L::Reg: Arith {
+) where L::Reg: Arith<f64> {
     let len = allele_frequencies.len();
     assert!(likelihoods_x.len() == len);
     assert!(likelihoods_y.len() == len);
@@ -65,7 +65,7 @@ pub fn calculate_mixture_component_matrix2<L: Lane<f64>, M: Lane<f64>>(
     likelihoods_x: &[[L; 3]],
     likelihoods_y: &[[L; 3]],
     builder: &mut LaneVectorBuilder<M, 9>,
-) where L::Reg: Arith {
+) where L::Reg: Arith<f64> {
     let len = allele_frequencies.len();
     assert!(likelihoods_x.len() == len);
     assert!(likelihoods_y.len() == len);
@@ -98,7 +98,7 @@ fn mixture_row2<L: Lane<f64>, M: Lane<f64>>(
     like_x: &[L; 3],
     like_y: &[L; 3],
     af: &[L; 2],
-) where L::Reg: Arith {
+) where L::Reg: Arith<f64> {
     // 15 registers
     let mut a: [L::Reg; 9] = std::array::from_fn(|_| L::Reg::zero());
     let lx: [L::Reg; 3] = std::array::from_fn(|i| L::Reg::load(&like_x[i]));

@@ -104,7 +104,7 @@ pub const fn calc_iis_mode(i: usize, j: usize, k: usize, l: usize) -> Iis {
 }
 
 #[inline(always)]
-fn accumulate_iis1<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, _pk: S, _pl: S) {
+fn accumulate_iis1<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, _pj: S, _pk: S, _pl: S) {
     let pi2 = pi.mul(pi);
     let pi3 = pi2.mul(pi);
 
@@ -120,7 +120,7 @@ fn accumulate_iis1<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, _pk: S, _pl: S
 }
 
 #[inline(always)]
-fn accumulate_iis2<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, _pl: S) {
+fn accumulate_iis2<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, _pl: S) {
     let pipk = pi.mul(pk);
 
     a[1] = g.fma(pipk, a[1]);
@@ -130,7 +130,7 @@ fn accumulate_iis2<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis3<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, _pk: S, pl: S) {
+fn accumulate_iis3<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, _pj: S, _pk: S, pl: S) {
     let pipl = pi.mul(pl);
     let pi2pl = pi.mul(pipl);
     let twopi2pl = pi2pl.add(pi2pl);
@@ -143,7 +143,7 @@ fn accumulate_iis3<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, _pk: S, pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis4<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, _pl: S) {
+fn accumulate_iis4<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, _pl: S) {
     let pipk = pi.mul(pk);
     let pi2pk = pi.mul(pipk);
     let twopi2pk = pi2pk.add(pi2pk);
@@ -156,7 +156,7 @@ fn accumulate_iis4<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis5<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, pl: S) {
+fn accumulate_iis5<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, pl: S) {
     let pipkpl = pi.mul(pk).mul(pl);
     let twopipkpl = pipkpl.add(pipkpl);
 
@@ -165,7 +165,7 @@ fn accumulate_iis5<S: Arith>(a: &mut [S; 9], g: S, pi: S, _pj: S, pk: S, pl: S) 
 }
 
 #[inline(always)]
-fn accumulate_iis6<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S) {
+fn accumulate_iis6<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S) {
     let pipj = pi.mul(pj);
     let pi2pj = pi.mul(pipj);
     let twopi2pj = pi2pj.add(pi2pj);
@@ -177,7 +177,7 @@ fn accumulate_iis6<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis7<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S) {
+fn accumulate_iis7<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S) {
     let pipj = pi.mul(pj);
     let pj2pi = pj.mul(pipj);
     let twopj2pi = pj2pi.add(pj2pi);
@@ -189,7 +189,7 @@ fn accumulate_iis7<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis8<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) {
+fn accumulate_iis8<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) {
     let pipjpk = pi.mul(pj).mul(pk);
     let twopipjpk = pipjpk.add(pipjpk);
 
@@ -198,7 +198,7 @@ fn accumulate_iis8<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) 
 }
 
 #[inline(always)]
-fn accumulate_iis9<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S) {
+fn accumulate_iis9<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S) {
     let pipj = pi.mul(pj);
     let twopipj = pipj.add(pipj);
     let fourpi2pj2 = twopipj.mul(twopipj);
@@ -209,13 +209,13 @@ fn accumulate_iis9<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis10<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S) {
+fn accumulate_iis10<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S) {
     // Mode 10 (ij-ji) is mathematically identical to Mode 9 (ij-ij)
     accumulate_iis9(a, g, pi, pj, pk, pl);
 }
 
 #[inline(always)]
-fn accumulate_iis11<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, pl: S) {
+fn accumulate_iis11<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, pl: S) {
     let pipjpl = pi.mul(pj).mul(pl);
 
     a[7] = g.fma(pipjpl, a[7]);
@@ -223,7 +223,7 @@ fn accumulate_iis11<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis12<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) {
+fn accumulate_iis12<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) {
     let pipjpk = pi.mul(pj).mul(pk);
 
     a[7] = g.fma(pipjpk, a[7]);
@@ -231,7 +231,7 @@ fn accumulate_iis12<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis13<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, pl: S) {
+fn accumulate_iis13<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, pl: S) {
     let pipjpl = pi.mul(pj).mul(pl);
 
     a[7] = g.fma(pipjpl, a[7]);
@@ -239,7 +239,7 @@ fn accumulate_iis13<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, _pk: S, pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis14<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) {
+fn accumulate_iis14<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S) {
     let pipjpk = pi.mul(pj).mul(pk);
 
     a[7] = g.fma(pipjpk, a[7]);
@@ -247,7 +247,7 @@ fn accumulate_iis14<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, _pl: S)
 }
 
 #[inline(always)]
-fn accumulate_iis15<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S) {
+fn accumulate_iis15<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S) {
     let pipj = pi.mul(pj);
     let pkpl = pk.mul(pl);
     let pipjpkpl = pipj.mul(pkpl);
@@ -256,7 +256,7 @@ fn accumulate_iis15<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S) 
 }
 
 #[inline(always)]
-pub fn accumulate_iis<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S, iis: Iis) {
+pub fn accumulate_iis<S: Arith<f64>>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S, iis: Iis) {
     match iis {
         Iis::M1 => accumulate_iis1(a, g, pi, pj, pk, pl),
         Iis::M2 => accumulate_iis2(a, g, pi, pj, pk, pl),
@@ -276,7 +276,7 @@ pub fn accumulate_iis<S: Arith>(a: &mut [S; 9], g: S, pi: S, pj: S, pk: S, pl: S
     }
 }
 
-pub fn conditional_probabilities<S: Arith>(pi: S, pj: S, pk: S, pl: S, iis: Iis) -> [S; 9] {
+pub fn conditional_probabilities<S: Arith<f64>>(pi: S, pj: S, pk: S, pl: S, iis: Iis) -> [S; 9] {
     let zero = S::zero();
     let two = S::set(2.0);
     let four = S::set(4.0);

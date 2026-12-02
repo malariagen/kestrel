@@ -10,7 +10,7 @@ pub fn compute_jacquard_obj<L: Lane<f64>>(
     p_mat: &LaneVector<L, 9>,
     x: &Vector<9>,
     eps: f64,
-) -> f64 where L::Reg: Arith + Log {
+) -> f64 where L::Reg: Arith<f64> + Log {
     let b = compute_obj_lane(p_mat.lanes(), x, eps);
     let r = compute_obj_lane(p_mat.rem(), x, eps);
 
@@ -21,7 +21,7 @@ pub fn compute_jacquard_obj<L: Lane<f64>>(
 
 #[inline(always)]
 fn compute_obj_lane<L: Lane<f64>>(blocks: &[[L; 9]], x: &[f64; 9], eps: f64) -> f64
-where L::Reg: Arith + Log  {
+where L::Reg: Arith<f64> + Log  {
     // 9
     let zx: [L::Reg; 9] = std::array::from_fn(|i| L::Reg::set(x[i]));
 

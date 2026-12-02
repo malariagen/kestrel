@@ -41,7 +41,7 @@ impl LoadStore<Avx512Lane> for __m512d {
     }
 }
 
-impl Arith for __m512d {
+impl Arith<f64> for __m512d {
     #[inline(always)]
     fn zero() -> Self {
         unsafe { _mm512_setzero_pd() }

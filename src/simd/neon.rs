@@ -51,7 +51,7 @@ impl LoadStore<NeonLane> for float64x2_t {
     }
 }
 
-impl Arith for float64x2_t {
+impl Arith<f64> for float64x2_t {
     #[inline(always)]
     fn zero() -> Self {
         unsafe { vdupq_n_f64(0.0) }

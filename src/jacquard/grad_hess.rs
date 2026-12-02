@@ -14,7 +14,7 @@ pub fn compute_jacquard_grad_hess<L: Lane<f64>>(
     p_mat: &LaneVector<L, 9>,
     x: &Vector<9>,
     eps: f64,
-) -> (Vector<9>, Matrix<9>) where L::Reg: Arith {
+) -> (Vector<9>, Matrix<9>) where L::Reg: Arith<f64> {
     let (bg, bh) = compute_grad_hess_lane(p_mat.lanes(), x, eps);
     let (rg, rh) = compute_grad_hess_lane(p_mat.rem(), x, eps);
 
@@ -45,7 +45,7 @@ fn compute_grad_hess_lane<L: Lane<f64>>(
     blocks: &[[L; 9]],
     x: &[f64; 9],
     eps: f64,
-) -> ([f64; 9], [f64; 45]) where L::Reg: Arith {
+) -> ([f64; 9], [f64; 45]) where L::Reg: Arith<f64> {
     // Hmm, in theory we could make individual variables for each g, h element
     let mut g = [L::default(); 9];
 
@@ -94,7 +94,7 @@ fn tile_loop<L: Lane<f64>>(
     g: &mut [L; 9],
     h: &mut [L; 45],
     scaled_column_buf: &mut [[L; 9]; BLOCKS],
-) where L::Reg: Arith {
+) where L::Reg: Arith<f64> {
     let one = L::Reg::set(1.0);
     let ze = L::Reg::set(eps);
 

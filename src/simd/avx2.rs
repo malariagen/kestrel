@@ -51,7 +51,7 @@ impl LoadStore<Avx2Lane> for __m256d {
     }
 }
 
-impl Arith for __m256d {
+impl Arith<f64> for __m256d {
     #[inline(always)]
     fn zero() -> Self {
         unsafe { _mm256_setzero_pd() }
