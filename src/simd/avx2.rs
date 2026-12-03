@@ -1,29 +1,6 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, Lane, LoadStore, Vectorize};
-
-#[repr(align(32))]
-#[derive(Clone, Copy, Debug)]
-pub struct Avx2Lane([f64; 4]);
-
-impl Lane<f64> for Avx2Lane {
-    const N: usize = 4;
-
-    #[inline(always)]
-    fn get(&self, i: usize) -> f64 {
-        self.0[i]
-    }
-
-    #[inline(always)]
-    fn set(&mut self, i: usize, val: f64) {
-        self.0[i] = val;
-    }
-
-    #[inline(always)]
-    fn zero() -> Self {
-        Self([0.0; Self::N])
-    }
-}
+use crate::simd::{Arith, LoadStore, Vectorize, lane::f64x4};
 
 impl Vectorize for __m256d {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
@@ -35,14 +12,14 @@ impl Vectorize for __m256d {
     }
 }
 
-impl LoadStore<Avx2Lane> for __m256d {
+impl LoadStore<f64x4> for __m256d {
     #[inline(always)]
-    fn load(val: &Avx2Lane) -> Self {
+    fn load(val: &f64x4) -> Self {
         unsafe { _mm256_load_pd(val.0.as_ptr()) }
     }
 
     #[inline(always)]
-    fn store(self, val: &mut Avx2Lane) {
+    fn store(self, val: &mut f64x4) {
         unsafe { _mm256_store_pd(val.0.as_mut_ptr(), self) }
     }
 }

@@ -1,31 +1,7 @@
 use core::arch::aarch64::*;
 
-use crate::arith::{Arith, Lane, LoadStore, Vectorize};
-
-#[repr(align(16))]
-#[derive(Clone, Copy, Debug)]
-pub struct NeonLane([f64; 2]);
-
-impl Lane for NeonLane {
-    const N: usize = 2;
-
-    type Reg = float64x2_t;
-
-    #[inline(always)]
-    fn get(&self, i: usize) -> f64 {
-        self.0[i]
-    }
-
-    #[inline(always)]
-    fn set(&mut self, i: usize, val: f64) {
-        self.0[i] = val;
-    }
-
-    #[inline(always)]
-    fn zero() -> Self {
-        Self([0.0; Self::N])
-    }
-}
+use crate::arith::{Arith, LoadStore, Vectorize};
+use crate::arith::lane::f64x2;
 
 impl Vectorize for float64x2_t {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
@@ -37,14 +13,14 @@ impl Vectorize for float64x2_t {
     }
 }
 
-impl LoadStore<NeonLane> for float64x2_t {
+impl LoadStore<f64x2> for float64x2_t {
     #[inline(always)]
-    fn load(val: &NeonLane) -> Self {
+    fn load(val: &f64x2) -> Self {
         unsafe { vld1q_f64(val.0.as_ptr()) }
     }
 
     #[inline(always)]
-    fn store(self, val: &mut NeonLane) {
+    fn store(self, val: &mut f64x2) {
         unsafe { vst1q_f64(val.0.as_mut_ptr(), self) }
     }
 }

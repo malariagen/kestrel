@@ -3,6 +3,8 @@ use std::num::{NonZeroU64, NonZeroUsize};
 use ndarray::{Array2, ArrayView2};
 use paralight::threads::{CpuPinningPolicy, RangeStrategy, ThreadCount, ThreadPool, ThreadPoolBuilder};
 
+#[cfg(target_arch = "x86_64")]
+use crate::simd::lane::{f64x4, f64x8};
 use crate::{
     coefficients::Output,
     lanearray2::{LaneArray2, convert_to_lanes},
@@ -18,13 +20,6 @@ use std::arch::x86_64::__m256d;
 use std::arch::x86_64::__m512d;
 #[cfg(target_arch = "aarch64")]
 use std::arch::aarch64::float64x2_t;
-
-#[cfg(target_arch = "x86_64")]
-use crate::simd::avx2::Avx2Lane;
-#[cfg(target_arch = "x86_64")]
-use crate::simd::avx512::Avx512Lane;
-#[cfg(target_arch = "aarch64")]
-use crate::simd::neon::NeonLane;
 
 pub fn calculate_relatedness_coefficients_gt(
     genotypes: Genotypes,
@@ -56,7 +51,7 @@ pub fn calculate_relatedness_coefficients_gt(
 
     let outputs = match simd {
         #[cfg(target_arch = "x86_64")]
-        Simd::Avx2 => crate::coefficients::calculate_coefficients_gt::<__m256d, Avx2Lane>(
+        Simd::Avx2 => crate::coefficients::calculate_coefficients_gt::<__m256d, f64x4>(
             genotypes,
             allele_frequencies,
             &mut thread_pool,
@@ -64,7 +59,7 @@ pub fn calculate_relatedness_coefficients_gt(
             num_samples,
         ),
         #[cfg(target_arch = "x86_64")]
-        Simd::Avx512 => crate::coefficients::calculate_coefficients_gt::<__m512d, Avx512Lane>(
+        Simd::Avx512 => crate::coefficients::calculate_coefficients_gt::<__m512d, f64x8>(
             genotypes,
             allele_frequencies,
             &mut thread_pool,
@@ -130,21 +125,21 @@ pub fn calculate_relatedness_coefficients_gl(
         None => {
             calculated_af = match simd {
                 #[cfg(target_arch = "x86_64")]
-                Simd::Avx512 => crate::allele::calculate_allele_frequencies::<__m512d, Avx512Lane>(
+                Simd::Avx512 => crate::allele::calculate_allele_frequencies::<__m512d, f64x8>(
                     &genotype_likelihoods,
                     &mut thread_pool,
                     iterations,
                     maf,
                 ),
                 #[cfg(target_arch = "x86_64")]
-                Simd::Avx2 => crate::allele::calculate_allele_frequencies::<__m256d, Avx2Lane>(
+                Simd::Avx2 => crate::allele::calculate_allele_frequencies::<__m256d, f64x4>(
                     &genotype_likelihoods,
                     &mut thread_pool,
                     iterations,
                     maf,
                 ),
                 #[cfg(target_arch = "aarch64")]
-                Simd::Neon => crate::allele::calculate_allele_frequencies::<float64x2_t, NeonLane>(
+                Simd::Neon => crate::allele::calculate_allele_frequencies::<float64x2_t, f64x2>(
                     &genotype_likelihoods,
                     &mut thread_pool,
                     iterations,
@@ -170,7 +165,7 @@ pub fn calculate_relatedness_coefficients_gl(
         #[cfg(target_arch = "x86_64")]
         Simd::Avx512 => {
             let glaf = split_gl_af(genotype_likelihoods, allele_frequencies);
-            crate::coefficients::calculate_relatedness_coefficients_gl::<__m512d, Avx512Lane>(
+            crate::coefficients::calculate_relatedness_coefficients_gl::<__m512d, f64x8>(
                 &glaf,
                 &mut thread_pool,
                 iterations,
@@ -180,7 +175,7 @@ pub fn calculate_relatedness_coefficients_gl(
         #[cfg(target_arch = "x86_64")]
         Simd::Avx2 => {
             let glaf = split_gl_af(genotype_likelihoods, allele_frequencies);
-            crate::coefficients::calculate_relatedness_coefficients_gl::<__m256d, Avx2Lane>(
+            crate::coefficients::calculate_relatedness_coefficients_gl::<__m256d, f64x4>(
                 &glaf,
                 &mut thread_pool,
                 iterations,
@@ -190,7 +185,7 @@ pub fn calculate_relatedness_coefficients_gl(
         #[cfg(target_arch = "aarch64")]
         Simd::Neon => {
             let glaf = split_gl_af(genotype_likelihoods, allele_frequencies);
-            crate::coefficients::calculate_relatedness_coefficients_gl::<float64x2_t, NeonLane>(
+            crate::coefficients::calculate_relatedness_coefficients_gl::<float64x2_t, f64x2>(
                 &glaf,
                 &mut thread_pool,
                 iterations,

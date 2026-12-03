@@ -4,6 +4,7 @@ pub mod avx2;
 pub mod avx512;
 #[cfg(target_arch = "aarch64")]
 pub mod neon;
+pub mod lane;
 pub mod scalar;
 pub mod simd;
 
@@ -30,7 +31,6 @@ pub trait Arith<T>: Copy {
 pub trait Lane<T>: Copy + Sync {
     const N: usize;
 
-    // TODO use Index
     fn get(&self, i: usize) -> T;
     fn set(&mut self, i: usize, val: T);
     fn zero() -> Self;

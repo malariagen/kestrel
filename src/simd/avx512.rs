@@ -1,38 +1,15 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, Lane, LoadStore, Vectorize};
+use crate::simd::{Arith, LoadStore, Vectorize, lane::f64x8};
 
-#[repr(align(64))]
-#[derive(Clone, Copy, Debug)]
-pub struct Avx512Lane([f64; 8]);
-
-impl Lane<f64> for Avx512Lane {
-    const N: usize = 8;
-
+impl LoadStore<f64x8> for __m512d {
     #[inline(always)]
-    fn get(&self, i: usize) -> f64 {
-        self.0[i]
-    }
-
-    #[inline(always)]
-    fn set(&mut self, i: usize, val: f64) {
-        self.0[i] = val;
-    }
-
-    #[inline(always)]
-    fn zero() -> Self {
-        Self([0.0; Self::N])
-    }
-}
-
-impl LoadStore<Avx512Lane> for __m512d {
-    #[inline(always)]
-    fn load(val: &Avx512Lane) -> Self {
+    fn load(val: &f64x8) -> Self {
         unsafe { _mm512_load_pd(val.0.as_ptr()) }
     }
 
     #[inline(always)]
-    fn store(self, val: &mut Avx512Lane) {
+    fn store(self, val: &mut f64x8) {
         unsafe { _mm512_store_pd(val.0.as_mut_ptr(), self) }
     }
 }
