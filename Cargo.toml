@@ -18,18 +18,18 @@ crate-type = ["cdylib", "rlib"]
 name = "kestrel"
 
 [dependencies]
-anyhow = "1.0.103"
-csv = "1.4.0"
+anyhow = "1.0"
+csv = "1.4"
 clap = { version = "4.6", features = ["derive"] }
-lockfree_progress_bar = "0.1.0"
-ndarray = "0.17.2"
+lockfree_progress_bar = "0.1"
+ndarray = "0.17"
 nix = {version = "0.32", features = ["resource"] }
-noodles = { version = "0.120.0", features = ["vcf"] }
-numpy = "0.30.0"
+noodles = { version = "0.121", features = ["vcf"] }
+numpy = "0.30"
 paralight = "0.0.13"
-log = "0.4.34"
-env_logger = "0.11.11"
-bytesize = "2.7.0"
+log = "0.4"
+env_logger = "0.11"
+bytesize = "2.7"
 
 [dependencies.pyo3]
 version = "0.30"

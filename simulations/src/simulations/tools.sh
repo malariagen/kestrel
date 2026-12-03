@@ -43,7 +43,8 @@ ngsrelate() {
 }
 
 kestrel() {
-    uv tool install kestrel-popgen
+    RUSTFLAGS='-C target-cpu=native' cargo build --release --target-dir ./target
+    cp ./target/release/kestrel $HOME/.local/bin
 }
 
 htslib

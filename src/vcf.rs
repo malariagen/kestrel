@@ -433,11 +433,13 @@ fn count_snp_bases(record: &Record) -> Result<Option<usize>> {
     for result_alt in record.alternate_bases().iter() {
         let alt = result_alt.context("Error reading alternate bases")?;
 
-        if !matches!(alt, "A" | "C" | "G" | "T" | "a" | "c" | "g" | "t") {
-            return Ok(None);
+        if let Some(alt) = alt {
+            if !matches!(alt, "A" | "C" | "G" | "T" | "a" | "c" | "g" | "t") {
+                return Ok(None);
+            } else {
+                num_bases += 1;
+            }
         }
-
-        num_bases += 1;
     }
 
     Ok(Some(num_bases))
