@@ -42,11 +42,11 @@ python analyze-sim.py HomSap
 
 ### AnoGam
 
-Run `download-vcf.ipynb` to download the VCF files. Then
+Run `download-gaard.ipynb` to download the VCF files. Then
 
 ```
 bcftools concat -Oz -o GAARD.vcf.gz GAARD-2L.vcf.gz GAARD-2R.vcf.gz GAARD-3L.vcf.gz GAARD-3R.vcf.gz
-python subsample-vcf.py GAARD.vcf.gz 100000 GAARD-100k/0/GT.vcf.gz -d 1000
+python subsample-vcf.py GAARD.vcf.gz GAARD-100k/0/GT.vcf.gz 100000 -d 1000
 python simulate-gl.py GAARD-100k --depths=1,5,10,20,30
 python calc-kinship-gt.py GAARD-100k -k 238 -t 238
 python calc-kinship-gl.py GAARD-100k -k 238 -t 238
