@@ -15,26 +15,26 @@ use paralight::{
 };
 
 use crate::{
-    algebra::{Matrix, Vector, sum_to_one}, allele::{grad_hess::AlleleGradHess, objective::AlleleObjective}, lanevector::LaneVector, simd::{Lane, Vectorize}, sqp::{self, GradHess, Objective, Tuneables}, vcf::{AlleleFrequencies, GenotypeLikelihoods},
+    algebra::{Matrix, Vector, sum_to_one}, allele::{grad_hess::AlleleGradHess, objective::AlleleObjective}, lanevector::LaneVector, log::Log, simd::{Arith, Lane, LoadStore, Vectorize}, sqp::{self, GradHess, Objective, Tuneables}, vcf::{AlleleFrequencies, GenotypeLikelihoods},
 };
 
 struct AlleleFrequencyData<'a, L: Lane<f64>, const G: usize> {
     lv: &'a LaneVector<L, G>
 }
 
-impl<L: AlleleObjective<A, G>, const A: usize, const G: usize> Objective<A> for AlleleFrequencyData<'_, L, G> {
+impl<S: Vectorize + LoadStore<L> + Log + Arith<f64>, L: AlleleObjective<A, G>, const A: usize, const G: usize> Objective<S, A> for AlleleFrequencyData<'_, L, G> {
     fn objective(&self, x: &Vector<A>, eps: f64) -> f64 {
-        L::Reg::vectorize(#[inline(always)] || L::compute_objective(self.lv, &x, eps))
+        S::vectorize(#[inline(always)] || L::compute_objective::<S>(self.lv, &x, eps))
     }
 }
 
-impl<L: AlleleGradHess<A, G>, const A: usize, const G: usize> GradHess<A> for AlleleFrequencyData<'_, L, G> {
+impl<S: Vectorize + LoadStore<L> + Log + Arith<f64>, L: AlleleGradHess<A, G>, const A: usize, const G: usize> GradHess<S, A> for AlleleFrequencyData<'_, L, G> {
     fn grad_hess(&self, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>) {
-        L::Reg::vectorize(#[inline(always)] || L::compute_grad_hess(self.lv, &x, eps))
+        S::vectorize(#[inline(always)] || L::compute_grad_hess::<S>(self.lv, &x, eps))
     }
 }
 
-pub fn calculate_allele_frequencies<L>(
+pub fn calculate_allele_frequencies<S, L>(
     genotype_likelihoods: &GenotypeLikelihoods,
     thread_pool: &mut ThreadPool,
     iterations: NonZeroU64,
@@ -48,6 +48,7 @@ where
         + AlleleGradHess<3, 6>
         + AlleleObjective<4, 10>
         + AlleleGradHess<4, 10>,
+    S: Vectorize + LoadStore<L> + Log + Arith<f64>
 {
     let num_variants = genotype_likelihoods.variants;
     let num_samples = genotype_likelihoods.samples;
@@ -66,16 +67,16 @@ where
 
     let handle = bar.clone_handle();
 
-    let af2 = calc_frequencies::<L, 2, 3>(&genotype_likelihoods.gl2, thread_pool, &handle, maf, iterations);
-    let af3 = calc_frequencies::<L, 3, 6>(&genotype_likelihoods.gl3, thread_pool, &handle, maf, iterations);
-    let af4 = calc_frequencies::<L, 4, 10>(&genotype_likelihoods.gl4, thread_pool, &handle, maf, iterations);
+    let af2 = calc_frequencies::<S, L, 2, 3>(&genotype_likelihoods.gl2, thread_pool, &handle, maf, iterations);
+    let af3 = calc_frequencies::<S, L, 3, 6>(&genotype_likelihoods.gl3, thread_pool, &handle, maf, iterations);
+    let af4 = calc_frequencies::<S, L, 4, 10>(&genotype_likelihoods.gl4, thread_pool, &handle, maf, iterations);
 
     bar.done();
 
     AlleleFrequencies { af2, af3, af4 }
 }
 
-fn calc_frequencies<L, const A: usize, const G: usize>(
+fn calc_frequencies<S, L, const A: usize, const G: usize>(
     gl: &Array2<[f64; G]>,
     thread_pool: &mut ThreadPool,
     handle: &ProgressHandle,
@@ -84,6 +85,7 @@ fn calc_frequencies<L, const A: usize, const G: usize>(
 ) -> Vec<[f64; A]>
 where
     L: AlleleObjective<A, G> + AlleleGradHess<A, G>,
+    S: Arith<f64> + Log + Vectorize + LoadStore<L>
 {
     let num_samples = gl.dim().1;
 
@@ -107,7 +109,7 @@ where
 
                 let data = AlleleFrequencyData { lv: buffer };
 
-                let (_, mut x, iter, _) = sqp::solve_sqp(&data, &x0, &tune);
+                let (_, mut x, iter, _) = sqp::solve_sqp::<S, A, _>(&data, &x0, &tune);
 
                 if iter >= tune.sqp_max_iter.get() {
                     log::warn!(

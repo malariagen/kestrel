@@ -5,38 +5,38 @@ use crate::{
 };
 
 pub trait AlleleGradHess<const A: usize, const G: usize>: Lane<f64> {
-    fn compute_grad_hess(likelihood_mats: &LaneVector<Self, G>, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>);
+    fn compute_grad_hess<S: Arith<f64> + LoadStore<Self>>(likelihood_mats: &LaneVector<Self, G>, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>);
 }
 
-impl<L: Lane<f64>> AlleleGradHess<2, 3> for L where L::Reg: Arith<f64> {
+impl<L: Lane<f64>> AlleleGradHess<2, 3> for L {
     #[inline(always)]
-    fn compute_grad_hess(likelihood_mats: &LaneVector<Self, 3>, x: &Vector<2>, eps: f64) -> (Vector<2>, Matrix<2>) {
-        compute_grad_hess_generic2(likelihood_mats, x, eps)
+    fn compute_grad_hess<S: Arith<f64> + LoadStore<L>>(likelihood_mats: &LaneVector<Self, 3>, x: &Vector<2>, eps: f64) -> (Vector<2>, Matrix<2>) {
+        compute_grad_hess_generic2::<S, L>(likelihood_mats, x, eps)
     }
 }
 
-impl<L: Lane<f64>> AlleleGradHess<3, 6> for L where L::Reg: Arith<f64> {
+impl<L: Lane<f64>> AlleleGradHess<3, 6> for L {
     #[inline(always)]
-    fn compute_grad_hess(likelihood_mats: &LaneVector<Self, 6>, x: &Vector<3>, eps: f64) -> (Vector<3>, Matrix<3>) {
-        compute_grad_hess_generic3(likelihood_mats, x, eps)
+    fn compute_grad_hess<S: Arith<f64> + LoadStore<L>>(likelihood_mats: &LaneVector<Self, 6>, x: &Vector<3>, eps: f64) -> (Vector<3>, Matrix<3>) {
+        compute_grad_hess_generic3::<S, L>(likelihood_mats, x, eps)
     }
 }
 
-impl<L: Lane<f64>> AlleleGradHess<4, 10> for L where L::Reg: Arith<f64> {
+impl<L: Lane<f64>> AlleleGradHess<4, 10> for L {
     #[inline(always)]
-    fn compute_grad_hess(likelihood_mats: &LaneVector<Self, 10>, x: &Vector<4>, eps: f64) -> (Vector<4>, Matrix<4>) {
-        compute_grad_hess_generic4(likelihood_mats, x, eps)
+    fn compute_grad_hess<S: Arith<f64> + LoadStore<L>>(likelihood_mats: &LaneVector<Self, 10>, x: &Vector<4>, eps: f64) -> (Vector<4>, Matrix<4>) {
+        compute_grad_hess_generic4::<S, L>(likelihood_mats, x, eps)
     }
 }
 
 #[inline(always)]
-fn compute_grad_hess_generic2<L: Lane<f64>>(
+fn compute_grad_hess_generic2<S, L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 3>,
     x: &Vector<2>,
     eps: f64,
-) -> (Vector<2>, Matrix<2>) where L::Reg: Arith<f64> {
-    let (bg, bh) = compute_grad_hess_lane2(likelihood_mats.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane2(likelihood_mats.rem(), x, eps);
+) -> (Vector<2>, Matrix<2>) where S: Arith<f64> + LoadStore<L> {
+    let (bg, bh) = compute_grad_hess_lane2::<S, L>(likelihood_mats.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane2::<f64, f64>(likelihood_mats.rem(), x, eps);
 
     let n = likelihood_mats.len() as f64;
 
@@ -46,13 +46,13 @@ fn compute_grad_hess_generic2<L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_generic3<L: Lane<f64>>(
+fn compute_grad_hess_generic3<S, L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 6>,
     x: &Vector<3>,
     eps: f64,
-) -> (Vector<3>, Matrix<3>) where L::Reg: Arith<f64> {
-    let (bg, bh) = compute_grad_hess_lane3(likelihood_mats.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane3(likelihood_mats.rem(), x, eps);
+) -> (Vector<3>, Matrix<3>) where S: Arith<f64> + LoadStore<L> {
+    let (bg, bh) = compute_grad_hess_lane3::<S, L>(likelihood_mats.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane3::<f64, f64>(likelihood_mats.rem(), x, eps);
 
     let n = likelihood_mats.len() as f64;
 
@@ -62,13 +62,13 @@ fn compute_grad_hess_generic3<L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_generic4<L: Lane<f64>>(
+fn compute_grad_hess_generic4<S, L: Lane<f64>>(
     likelihood_mats: &LaneVector<L, 10>,
     x: &Vector<4>,
     eps: f64,
-) -> (Vector<4>, Matrix<4>) where L::Reg: Arith<f64> {
-    let (bg, bh) = compute_grad_hess_lane4(likelihood_mats.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane4(likelihood_mats.rem(), x, eps);
+) -> (Vector<4>, Matrix<4>) where S: Arith<f64> + LoadStore<L> {
+    let (bg, bh) = compute_grad_hess_lane4::<S, L>(likelihood_mats.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane4::<f64, f64>(likelihood_mats.rem(), x, eps);
 
     let n = likelihood_mats.len() as f64;
 
@@ -105,33 +105,33 @@ fn build_grad_hess<const A: usize, const G: usize>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane2<L: Lane<f64>>(
+fn compute_grad_hess_lane2<S, L: Lane<f64>>(
     blocks: &[[L; 3]],
     x: &Vector<2>,
     eps: f64,
-) -> ([f64; 2], [f64; 3]) where L::Reg: Arith<f64> {
+) -> ([f64; 2], [f64; 3]) where S: Arith<f64> + LoadStore<L> {
     // 4
-    let mut zg0 = L::Reg::zero();
-    let mut zg1 = L::Reg::zero();
+    let mut zg0 = S::zero();
+    let mut zg1 = S::zero();
 
     // 10
-    let mut zh0 = L::Reg::zero();
-    let mut zh1 = L::Reg::zero();
-    let mut zh2 = L::Reg::zero();
+    let mut zh0 = S::zero();
+    let mut zh1 = S::zero();
+    let mut zh2 = S::zero();
 
     // 3
-    let one = L::Reg::set(1.0);
-    let two = L::Reg::set(2.0);
-    let ze = L::Reg::set(eps);
+    let one = S::set(1.0);
+    let two = S::set(2.0);
+    let ze = S::set(eps);
 
     // 4
-    let x0 = L::Reg::set(x[0]);
-    let x1 = L::Reg::set(x[1]);
+    let x0 = S::set(x[0]);
+    let x1 = S::set(x[1]);
 
     for block in blocks.iter() {
-        let l00 = L::Reg::load(&block[0]);
-        let l01 = L::Reg::load(&block[1]);
-        let l11 = L::Reg::load(&block[2]);
+        let l00 = S::load(&block[0]);
+        let l01 = S::load(&block[1]);
+        let l11 = S::load(&block[2]);
 
         let mut lx0 = x0.mul(l00);
         lx0 = x1.fma(l01, lx0);
@@ -170,41 +170,41 @@ fn compute_grad_hess_lane2<L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane3<L: Lane<f64>>(
+fn compute_grad_hess_lane3<S, L: Lane<f64>>(
     blocks: &[[L; 6]],
     x: &Vector<3>,
     eps: f64,
-) -> ([f64; 3], [f64; 6]) where L::Reg: Arith<f64> {
+) -> ([f64; 3], [f64; 6]) where S: Arith<f64> + LoadStore<L> {
     // 4
-    let mut zg0 = L::Reg::zero();
-    let mut zg1 = L::Reg::zero();
-    let mut zg2 = L::Reg::zero();
+    let mut zg0 = S::zero();
+    let mut zg1 = S::zero();
+    let mut zg2 = S::zero();
 
     // 10
-    let mut zh0 = L::Reg::zero();
-    let mut zh1 = L::Reg::zero();
-    let mut zh2 = L::Reg::zero();
-    let mut zh3 = L::Reg::zero();
-    let mut zh4 = L::Reg::zero();
-    let mut zh5 = L::Reg::zero();
+    let mut zh0 = S::zero();
+    let mut zh1 = S::zero();
+    let mut zh2 = S::zero();
+    let mut zh3 = S::zero();
+    let mut zh4 = S::zero();
+    let mut zh5 = S::zero();
 
     // 3
-    let one = L::Reg::set(1.0);
-    let two = L::Reg::set(2.0);
-    let ze = L::Reg::set(eps);
+    let one = S::set(1.0);
+    let two = S::set(2.0);
+    let ze = S::set(eps);
 
     // 4
-    let x0 = L::Reg::set(x[0]);
-    let x1 = L::Reg::set(x[1]);
-    let x2 = L::Reg::set(x[2]);
+    let x0 = S::set(x[0]);
+    let x1 = S::set(x[1]);
+    let x2 = S::set(x[2]);
 
     for block in blocks.iter() {
-        let l00 = L::Reg::load(&block[0]);
-        let l01 = L::Reg::load(&block[1]);
-        let l11 = L::Reg::load(&block[2]);
-        let l02 = L::Reg::load(&block[3]);
-        let l12 = L::Reg::load(&block[4]);
-        let l22 = L::Reg::load(&block[5]);
+        let l00 = S::load(&block[0]);
+        let l01 = S::load(&block[1]);
+        let l11 = S::load(&block[2]);
+        let l02 = S::load(&block[3]);
+        let l12 = S::load(&block[4]);
+        let l22 = S::load(&block[5]);
 
         let mut lx0 = x0.mul(l00);
         lx0 = x1.fma(l01, lx0);
@@ -261,51 +261,51 @@ fn compute_grad_hess_lane3<L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane4<L: Lane<f64>>(
+fn compute_grad_hess_lane4<S, L: Lane<f64>>(
     blocks: &[[L; 10]],
     x: &Vector<4>,
     eps: f64,
-) -> ([f64; 4], [f64; 10]) where L::Reg: Arith<f64> {
+) -> ([f64; 4], [f64; 10]) where S: Arith<f64> + LoadStore<L> {
     // 4
-    let mut zg0 = L::Reg::zero();
-    let mut zg1 = L::Reg::zero();
-    let mut zg2 = L::Reg::zero();
-    let mut zg3 = L::Reg::zero();
+    let mut zg0 = S::zero();
+    let mut zg1 = S::zero();
+    let mut zg2 = S::zero();
+    let mut zg3 = S::zero();
 
     // 10
-    let mut zh0 = L::Reg::zero();
-    let mut zh1 = L::Reg::zero();
-    let mut zh2 = L::Reg::zero();
-    let mut zh3 = L::Reg::zero();
-    let mut zh4 = L::Reg::zero();
-    let mut zh5 = L::Reg::zero();
-    let mut zh6 = L::Reg::zero();
-    let mut zh7 = L::Reg::zero();
-    let mut zh8 = L::Reg::zero();
-    let mut zh9 = L::Reg::zero();
+    let mut zh0 = S::zero();
+    let mut zh1 = S::zero();
+    let mut zh2 = S::zero();
+    let mut zh3 = S::zero();
+    let mut zh4 = S::zero();
+    let mut zh5 = S::zero();
+    let mut zh6 = S::zero();
+    let mut zh7 = S::zero();
+    let mut zh8 = S::zero();
+    let mut zh9 = S::zero();
 
     // 3
-    let one = L::Reg::set(1.0);
-    let two = L::Reg::set(2.0);
-    let ze = L::Reg::set(eps);
+    let one = S::set(1.0);
+    let two = S::set(2.0);
+    let ze = S::set(eps);
 
     // 4
-    let x0 = L::Reg::set(x[0]);
-    let x1 = L::Reg::set(x[1]);
-    let x2 = L::Reg::set(x[2]);
-    let x3 = L::Reg::set(x[3]);
+    let x0 = S::set(x[0]);
+    let x1 = S::set(x[1]);
+    let x2 = S::set(x[2]);
+    let x3 = S::set(x[3]);
 
     for block in blocks.iter() {
-        let l00 = L::Reg::load(&block[0]);
-        let l01 = L::Reg::load(&block[1]);
-        let l11 = L::Reg::load(&block[2]);
-        let l02 = L::Reg::load(&block[3]);
-        let l12 = L::Reg::load(&block[4]);
-        let l22 = L::Reg::load(&block[5]);
-        let l03 = L::Reg::load(&block[6]);
-        let l13 = L::Reg::load(&block[7]);
-        let l23 = L::Reg::load(&block[8]);
-        let l33 = L::Reg::load(&block[9]);
+        let l00 = S::load(&block[0]);
+        let l01 = S::load(&block[1]);
+        let l11 = S::load(&block[2]);
+        let l02 = S::load(&block[3]);
+        let l12 = S::load(&block[4]);
+        let l22 = S::load(&block[5]);
+        let l03 = S::load(&block[6]);
+        let l13 = S::load(&block[7]);
+        let l23 = S::load(&block[8]);
+        let l33 = S::load(&block[9]);
 
         let mut lx0 = x0.mul(l00);
         lx0 = x1.fma(l01, lx0);

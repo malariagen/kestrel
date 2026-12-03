@@ -6,13 +6,13 @@ use crate::{
 };
 
 #[inline(always)]
-pub fn calculate_mixture_component_matrix<L: Lane<f64>, M: Lane<f64>, const A: usize, const G: usize>(
+pub fn calculate_mixture_component_matrix<S, L: Lane<f64>, M: Lane<f64>, const A: usize, const G: usize>(
     all_joint_genotypes: &MIis<G>,
     allele_frequencies: &[[L; A]],
     likelihoods_x: &[[L; G]],
     likelihoods_y: &[[L; G]],
     builder: &mut LaneVectorBuilder<M, 9>,
-) where L::Reg: Arith<f64> {
+) where S: Arith<f64> + LoadStore<L> {
     let len = allele_frequencies.len();
     assert!(likelihoods_x.len() == len);
     assert!(likelihoods_y.len() == len);
@@ -24,26 +24,26 @@ pub fn calculate_mixture_component_matrix<L: Lane<f64>, M: Lane<f64>, const A: u
         let af = unsafe { allele_frequencies.get_unchecked(locus) };
 
         // 9 registers
-        let mut a: [L::Reg; 9] = std::array::from_fn(|_| L::Reg::zero());
+        let mut a: [S; 9] = std::array::from_fn(|_| S::zero());
 
         // G x G multiplications
         // G x G x 9 FMA
 
         for gx in 0..G {
-            let lx = L::Reg::load(&like_x[gx]);
+            let lx = S::load(&like_x[gx]);
             for gy in 0..G {
                 // For architectures with enough registers this will get hoisted
                 // out of the loop
-                let ly = L::Reg::load(&like_y[gy]);
+                let ly = S::load(&like_y[gy]);
                 let g = lx.mul(ly);
 
                 let ((i, j), (k, l), iis) = all_joint_genotypes[gx][gy];
 
                 // This will always be safe due to the construction all_joint_genotypes
-                let pi = L::Reg::load(unsafe { af.get_unchecked(i) });
-                let pj = L::Reg::load(unsafe { af.get_unchecked(j) });
-                let pk = L::Reg::load(unsafe { af.get_unchecked(k) });
-                let pl = L::Reg::load(unsafe { af.get_unchecked(l) });
+                let pi = S::load(unsafe { af.get_unchecked(i) });
+                let pj = S::load(unsafe { af.get_unchecked(j) });
+                let pk = S::load(unsafe { af.get_unchecked(k) });
+                let pl = S::load(unsafe { af.get_unchecked(l) });
 
                 accumulate_iis(&mut a, g, pi, pj, pk, pl, iis);
             }
@@ -60,12 +60,12 @@ pub fn calculate_mixture_component_matrix<L: Lane<f64>, M: Lane<f64>, const A: u
 }
 
 #[inline(always)]
-pub fn calculate_mixture_component_matrix2<L: Lane<f64>, M: Lane<f64>>(
+pub fn calculate_mixture_component_matrix2<S, L: Lane<f64>, M: Lane<f64>>(
     allele_frequencies: &[[L; 2]],
     likelihoods_x: &[[L; 3]],
     likelihoods_y: &[[L; 3]],
     builder: &mut LaneVectorBuilder<M, 9>,
-) where L::Reg: Arith<f64> {
+) where S: Arith<f64> + LoadStore<L> {
     let len = allele_frequencies.len();
     assert!(likelihoods_x.len() == len);
     assert!(likelihoods_y.len() == len);
@@ -77,7 +77,7 @@ pub fn calculate_mixture_component_matrix2<L: Lane<f64>, M: Lane<f64>>(
         let af = unsafe { allele_frequencies.get_unchecked(locus) };
 
         // 9 registers
-        mixture_row2(builder, like_x, like_y, af);
+        mixture_row2::<S, L, M>(builder, like_x, like_y, af);
     }
 }
 
@@ -93,20 +93,20 @@ pub fn calculate_mixture_component_matrix2<L: Lane<f64>, M: Lane<f64>>(
 // We don't have analogous mixture_row3 and mixture_row4 functions since those have 36 and 100 cases respectively,
 // and the compiler struggles to optimize that. Hence leave those to the general function.
 #[inline(always)]
-fn mixture_row2<L: Lane<f64>, M: Lane<f64>>(
+fn mixture_row2<S, L: Lane<f64>, M: Lane<f64>>(
     builder: &mut LaneVectorBuilder<M, 9>,
     like_x: &[L; 3],
     like_y: &[L; 3],
     af: &[L; 2],
-) where L::Reg: Arith<f64> {
+) where S: Arith<f64> + LoadStore<L> {
     // 15 registers
-    let mut a: [L::Reg; 9] = std::array::from_fn(|_| L::Reg::zero());
-    let lx: [L::Reg; 3] = std::array::from_fn(|i| L::Reg::load(&like_x[i]));
-    let ly: [L::Reg; 3] = std::array::from_fn(|i| L::Reg::load(&like_y[i]));
+    let mut a: [S; 9] = std::array::from_fn(|_| S::zero());
+    let lx: [S; 3] = std::array::from_fn(|i| S::load(&like_x[i]));
+    let ly: [S; 3] = std::array::from_fn(|i| S::load(&like_y[i]));
 
     // 2
-    let p = L::Reg::load(&af[0]);
-    let q = L::Reg::load(&af[1]);
+    let p = S::load(&af[0]);
+    let q = S::load(&af[1]);
 
     // 10
     let p2 = p.mul(p);

@@ -1,15 +1,14 @@
 use std::num::NonZeroU64;
 
 use crate::{
-    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one},
-    cholesky::{self, backward_substitution, unmodified_n},
+    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, backward_substitution, unmodified_n}
 };
 
-pub trait Objective<const N: usize> {
+pub trait Objective<S, const N: usize> {
     fn objective(&self, x: &Vector<N>, eps: f64) -> f64;
 }
 
-pub trait GradHess<const N: usize> {
+pub trait GradHess<S, const N: usize> {
     fn grad_hess(&self, x: &Vector<N>, eps: f64) -> (Vector<N>, Matrix<N>);
 }
 
@@ -46,7 +45,7 @@ impl Tuneables {
     }
 }
 
-pub fn solve_sqp<const N: usize, D: Objective<N> + GradHess<N>>(
+pub fn solve_sqp<S, const N: usize, D: Objective<S, N> + GradHess<S, N>>(
     data: &D,
     x0: &Vector<N>,
     tune: &Tuneables,
@@ -267,7 +266,7 @@ fn feasible_step_size<const N: usize>(y: &Vector<N>, q: &Vector<N>) -> (f64, Opt
     (alpha, blocking_index)
 }
 
-fn backtracking_line_search<const N: usize, D: Objective<N>>(
+fn backtracking_line_search<S, const N: usize, D: Objective<S, N>>(
     data: &D,
     x: &Vector<N>,
     y: &Vector<N>,

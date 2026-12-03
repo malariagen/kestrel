@@ -6,13 +6,13 @@ use crate::{
 };
 
 #[inline(always)]
-pub fn compute_jacquard_obj<L: Lane<f64>>(
+pub fn compute_jacquard_obj<S, L: Lane<f64>>(
     p_mat: &LaneVector<L, 9>,
     x: &Vector<9>,
     eps: f64,
-) -> f64 where L::Reg: Arith<f64> + Log {
-    let b = compute_obj_lane(p_mat.lanes(), x, eps);
-    let r = compute_obj_lane(p_mat.rem(), x, eps);
+) -> f64 where S: Arith<f64> + Log + LoadStore<L> {
+    let b = compute_obj_lane::<S, L>(p_mat.lanes(), x, eps);
+    let r = compute_obj_lane::<f64, f64>(p_mat.rem(), x, eps);
 
     let n = p_mat.len() as f64;
 
@@ -20,14 +20,14 @@ pub fn compute_jacquard_obj<L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_obj_lane<L: Lane<f64>>(blocks: &[[L; 9]], x: &[f64; 9], eps: f64) -> f64
-where L::Reg: Arith<f64> + Log  {
+fn compute_obj_lane<S, L: Lane<f64>>(blocks: &[[L; 9]], x: &[f64; 9], eps: f64) -> f64
+where S: Arith<f64> + Log + LoadStore<L> {
     // 9
-    let zx: [L::Reg; 9] = std::array::from_fn(|i| L::Reg::set(x[i]));
+    let zx: [S; 9] = std::array::from_fn(|i| S::set(x[i]));
 
     // 12
-    let mut zs = L::Reg::zero();
-    let ze = L::Reg::set(eps);
+    let mut zs = S::zero();
+    let ze = S::set(eps);
 
     for block in blocks.iter() {
         // This computes a dot product between x and a row of p
@@ -37,7 +37,7 @@ where L::Reg: Arith<f64> + Log  {
         // 13
         let mut d = ze;
         for col in 0..9 {
-            let c = L::Reg::load(&block[col]);
+            let c = S::load(&block[col]);
             // This memory access gets put directly in the fmadd instruction
             d = zx[col].fma(c, d);
         }

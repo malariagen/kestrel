@@ -30,8 +30,6 @@ pub trait Arith<T>: Copy {
 pub trait Lane<T>: Copy + Sync {
     const N: usize;
 
-    type Reg : LoadStore<Self> + Vectorize;
-
     // TODO use Index
     fn get(&self, i: usize) -> T;
     fn set(&mut self, i: usize, val: T);

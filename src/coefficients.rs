@@ -12,7 +12,7 @@ use paralight::{
 use lockfree_progress_bar::ProgressBar;
 
 use crate::{
-    algebra::{Matrix, Vector, add, dot, mul, scale_div}, cls::{self}, conditional::{IIS_2, IIS_3, IIS_4}, jacquard::JacquardCoefficientData, lanevector::{LaneVector, LaneVectorBuilder}, log::Log, mixture::{calculate_mixture_component_matrix, calculate_mixture_component_matrix2}, quadratic::compute_gram_matrix, simd::{Arith, Lane, Vectorize}, sqp::{self, Tuneables, estimate_condition_number}, vcf::{AlleleFrequencies, Genotypes}, wrapper::GlAf,
+    algebra::{Matrix, add, dot, mul, scale_div}, cls::{self}, conditional::{IIS_2, IIS_3, IIS_4}, jacquard::JacquardCoefficientData, lanevector::{LaneVector, LaneVectorBuilder}, log::Log, mixture::{calculate_mixture_component_matrix, calculate_mixture_component_matrix2}, quadratic::compute_gram_matrix, simd::{Arith, Lane, LoadStore, Vectorize}, sqp::{self, Tuneables, estimate_condition_number}, vcf::{AlleleFrequencies, Genotypes}, wrapper::GlAf,
 };
 
 // We consume the input array so it gets dropped
@@ -37,12 +37,12 @@ fn genotype_indices(genotypes: Array2<[u8; 2]>) -> Array2<u8> {
     Array2::from_shape_vec((num_s, num_v), indices).unwrap()
 }
 
-pub fn calculate_relatedness_coefficients_gl<L: Lane<f64>>(
+pub fn calculate_relatedness_coefficients_gl<S, L: Lane<f64>>(
     glaf: &GlAf<L>,
     thread_pool: &mut ThreadPool,
     iterations: NonZeroU64,
     num_samples: Option<usize>,
-) -> Vec<Vec<Output>> where L::Reg: Arith<f64> + Log {
+) -> Vec<Vec<Output>> where S: Arith<f64> + Log + Vectorize + LoadStore<L> {
     let n2 = glaf.af2.len();
     let n3 = glaf.af3.len();
     let n4 = glaf.af4.len();
@@ -96,21 +96,21 @@ pub fn calculate_relatedness_coefficients_gl<L: Lane<f64>>(
                     let like4_y = glaf.gl4.sample(y);
                     let mut builder = LaneVectorBuilder::new(buffer);
 
-                    L::Reg::vectorize(#[inline(always)] || {
-                        calculate_mixture_component_matrix2(glaf.af2.lanes(), like2_x.0, like2_y.0, &mut builder);
-                        calculate_mixture_component_matrix(&IIS_3, glaf.af3.lanes(), like3_x.0, like3_y.0, &mut builder);
-                        calculate_mixture_component_matrix(&IIS_4, glaf.af4.lanes(), like4_x.0, like4_y.0, &mut builder);
+                    S::vectorize(#[inline(always)] || {
+                        calculate_mixture_component_matrix2::<S, L, L>(glaf.af2.lanes(), like2_x.0, like2_y.0, &mut builder);
+                        calculate_mixture_component_matrix::<S, L, L, 3, 6>(&IIS_3, glaf.af3.lanes(), like3_x.0, like3_y.0, &mut builder);
+                        calculate_mixture_component_matrix::<S, L, L, 4, 10>(&IIS_4, glaf.af4.lanes(), like4_x.0, like4_y.0, &mut builder);
                     });
 
-                    calculate_mixture_component_matrix2(glaf.af2.rem(), like2_x.1, like2_y.1, &mut builder);
-                    calculate_mixture_component_matrix(&IIS_3, glaf.af3.rem(), like3_x.1, like3_y.1, &mut builder);
-                    calculate_mixture_component_matrix(&IIS_4, glaf.af4.rem(), like4_x.1, like4_y.1, &mut builder);
+                    calculate_mixture_component_matrix2::<f64, f64, L>(glaf.af2.rem(), like2_x.1, like2_y.1, &mut builder);
+                    calculate_mixture_component_matrix::<f64, f64, L, 3, 6>(&IIS_3, glaf.af3.rem(), like3_x.1, like3_y.1, &mut builder);
+                    calculate_mixture_component_matrix::<f64, f64, L, 4, 10>(&IIS_4, glaf.af4.rem(), like4_x.1, like4_y.1, &mut builder);
 
                     builder.finish(true);
 
                     let data = JacquardCoefficientData { lv: buffer };
 
-                    let (f, delta, iters, cond) = sqp::solve_sqp(&data, &delta, &tune);
+                    let (f, delta, iters, cond) = sqp::solve_sqp::<S, _, _>(&data, &delta, &tune);
 
                     if iters >= tune.sqp_max_iter.get() {
                         log::warn!(
@@ -163,13 +163,13 @@ impl Default for Output {
     }
 }
 
-pub fn calculate_coefficients_gt<L: Lane<f64>>(
+pub fn calculate_coefficients_gt<S, L: Lane<f64>>(
     genotypes: Genotypes,
     allele_frequencies: AlleleFrequencies,
     thread_pool: &mut ThreadPool,
     iterations: NonZeroU64,
     num_samples: Option<usize>,
-) -> Vec<Vec<Output>> where L::Reg: Arith<f64> {
+) -> Vec<Vec<Output>> where S: Arith<f64> + LoadStore<L> + Vectorize {
     let num_samples = num_samples.unwrap_or(genotypes.samples);
     if num_samples > genotypes.samples {
         panic!("Requested samples {} exceeds total samples {}", num_samples, genotypes.samples);
@@ -185,7 +185,7 @@ pub fn calculate_coefficients_gt<L: Lane<f64>>(
     let m3 = cls::calculate_m_matrices(&IIS_3, &allele_frequencies.af3);
     let m4 = cls::calculate_m_matrices(&IIS_4, &allele_frequencies.af4);
 
-    let quadratic_q = compute_quadratic_matrix::<L>(num_variants, &m2, &m3, &m4);
+    let quadratic_q = compute_quadratic_matrix::<S, L>(num_variants, &m2, &m3, &m4);
 
     let num_pairs = (num_samples * (num_samples + 1)) / 2;
 
@@ -277,12 +277,12 @@ pub fn calculate_coefficients_gt<L: Lane<f64>>(
     nested_outputs
 }
 
-fn compute_quadratic_matrix<L: Lane<f64>>(
+fn compute_quadratic_matrix<S, L: Lane<f64>>(
     num_variants: usize,
     m2: &Vec<[[[f64; 9]; 3]; 3]>,
     m3: &Vec<[[[f64; 9]; 6]; 6]>,
     m4: &Vec<[[[f64; 9]; 10]; 10]>,
-) -> Matrix<9> where L::Reg: Arith<f64> {
+) -> Matrix<9> where S: Arith<f64> + LoadStore<L> + Vectorize {
     let mut lv = LaneVector::<L, 9>::new(num_variants);
     let mut builder = LaneVectorBuilder::new(&mut lv);
 
@@ -316,5 +316,5 @@ fn compute_quadratic_matrix<L: Lane<f64>>(
 
     builder.finish(true);
 
-    L::Reg::vectorize(#[inline(always)] || compute_gram_matrix(&lv, num_variants))
+    S::vectorize(#[inline(always)] || compute_gram_matrix::<S, L>(&lv, num_variants))
 }

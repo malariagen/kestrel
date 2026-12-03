@@ -9,8 +9,6 @@ pub struct Avx2Lane([f64; 4]);
 impl Lane<f64> for Avx2Lane {
     const N: usize = 4;
 
-    type Reg = __m256d;
-
     #[inline(always)]
     fn get(&self, i: usize) -> f64 {
         self.0[i]

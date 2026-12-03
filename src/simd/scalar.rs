@@ -3,8 +3,6 @@ use crate::simd::{Arith, Lane, LoadStore, Vectorize};
 impl Lane<f64> for f64 {
     const N: usize = 1;
 
-    type Reg = f64;
-
     #[inline(always)]
     fn get(&self, _i: usize) -> f64 {
         *self
