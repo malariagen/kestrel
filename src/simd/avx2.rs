@@ -1,6 +1,6 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, LoadStore, Vectorize, lane::f64x4};
+use crate::simd::{Arith, LoadStore, Vectorize, lane::{f32x4, f64x4}};
 
 impl Vectorize for __m256d {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
@@ -11,6 +11,19 @@ impl Vectorize for __m256d {
         unsafe { inner(f)}
     }
 }
+
+impl LoadStore<f32x4> for __m256d {
+    #[inline(always)]
+    fn load(val: &f32x4) -> Self {
+        unsafe { _mm256_cvtps_pd(_mm_load_ps(val.0.as_ptr())) }
+    }
+
+    #[inline(always)]
+    fn store(self, val: &mut f32x4) {
+        unsafe { _mm_store_ps(val.0.as_mut_ptr(), _mm256_cvtpd_ps(self)) }
+    }
+}
+
 
 impl LoadStore<f64x4> for __m256d {
     #[inline(always)]

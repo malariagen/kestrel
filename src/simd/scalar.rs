@@ -1,28 +1,21 @@
-use crate::simd::{Arith, Lane, LoadStore, Vectorize};
-
-impl Lane<f64> for f64 {
-    const N: usize = 1;
-
-    #[inline(always)]
-    fn get(&self, _i: usize) -> f64 {
-        *self
-    }
-
-    #[inline(always)]
-    fn set(&mut self, _i: usize, val: f64) {
-        *self = val;
-    }
-
-    #[inline(always)]
-    fn zero() -> Self {
-        0.0
-    }
-}
+use crate::simd::{Arith, LoadStore, Vectorize};
 
 impl Vectorize for f64 {
     #[inline(always)]
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
         f()
+    }
+}
+
+impl LoadStore<f32> for f64 {
+    #[inline(always)]
+    fn load(val: &f32) -> Self {
+        *val as f64
+    }
+
+    #[inline(always)]
+    fn store(self, val: &mut f32) {
+        *val = self as f32;
     }
 }
 

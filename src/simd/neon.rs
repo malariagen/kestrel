@@ -13,6 +13,18 @@ impl Vectorize for float64x2_t {
     }
 }
 
+impl LoadStore<f32x2> for float64x2_t {
+    #[inline(always)]
+    fn load(val: &f32x2) -> Self {
+        unsafe { vcvt_f64(vld1_f32(val.0.as_ptr())) }
+    }
+
+    #[inline(always)]
+    fn store(self, val: &mut f64x2) {
+        unsafe { vst1_f32(val.0.as_mut_ptr(), vcvt_f32_f64(self)) }
+    }
+}
+
 impl LoadStore<f64x2> for float64x2_t {
     #[inline(always)]
     fn load(val: &f64x2) -> Self {

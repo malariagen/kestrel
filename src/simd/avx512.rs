@@ -1,6 +1,28 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, LoadStore, Vectorize, lane::f64x8};
+use crate::simd::{Arith, LoadStore, Vectorize, lane::{f32x8, f64x8}};
+
+impl Vectorize for __m512d {
+    fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
+        #[target_feature(enable = "avx512f,avx512bw,avx512cd,avx512dq,avx512vl")]
+        fn inner<F: FnOnce() ->R, R>(f: F) -> R {
+            f()
+        }
+        unsafe { inner(f)}
+    }
+}
+
+impl LoadStore<f32x8> for __m512d {
+    #[inline(always)]
+    fn load(val: &f32x8) -> Self {
+        unsafe { _mm512_cvtps_pd(_mm256_load_ps(val.0.as_ptr())) }
+    }
+
+    #[inline(always)]
+    fn store(self, val: &mut f32x8) {
+        unsafe { _mm256_store_ps(val.0.as_mut_ptr(), _mm512_cvtpd_ps(self)) }
+    }
+}
 
 impl LoadStore<f64x8> for __m512d {
     #[inline(always)]
@@ -68,15 +90,5 @@ impl Arith<f64> for __m512d {
     #[inline(always)]
     fn radd(self) -> f64 {
         unsafe { _mm512_reduce_add_pd(self) }
-    }
-}
-
-impl Vectorize for __m512d {
-    fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
-        #[target_feature(enable = "avx512f,avx512bw,avx512cd,avx512dq,avx512vl")]
-        fn inner<F: FnOnce() ->R, R>(f: F) -> R {
-            f()
-        }
-        unsafe { inner(f)}
     }
 }
