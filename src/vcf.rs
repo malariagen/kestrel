@@ -20,9 +20,9 @@ pub struct Genotypes {
 }
 
 pub struct GenotypeLikelihoods {
-    pub gl2: Array2<[f64; 3]>,
-    pub gl3: Array2<[f64; 6]>,
-    pub gl4: Array2<[f64; 10]>,
+    pub gl2: Array2<[f32; 3]>,
+    pub gl3: Array2<[f32; 6]>,
+    pub gl4: Array2<[f32; 10]>,
     pub samples: usize,
     pub variants: usize,
 }
@@ -58,7 +58,7 @@ impl Genotypes {
 }
 
 impl GenotypeLikelihoods {
-    fn new(gl2: Array2<[f64; 3]>, gl3: Array2<[f64; 6]>, gl4: Array2<[f64; 10]>) -> Self {
+    fn new(gl2: Array2<[f32; 3]>, gl3: Array2<[f32; 6]>, gl4: Array2<[f32; 10]>) -> Self {
         let (num_v2, num_s2) = gl2.dim();
         let (num_v3, num_s3) = gl3.dim();
         let (num_v4, num_s4) = gl4.dim();
@@ -250,9 +250,9 @@ pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
     let mut num_variants3 = 0;
     let mut num_variants4 = 0;
 
-    let mut gl2 = Vec::<[f64; 3]>::new(); // V2 x S
-    let mut gl3 = Vec::<[f64; 6]>::new(); // V3 x S
-    let mut gl4 = Vec::<[f64; 10]>::new(); // V4 x S
+    let mut gl2 = Vec::<[f32; 3]>::new(); // V2 x S
+    let mut gl3 = Vec::<[f32; 6]>::new(); // V3 x S
+    let mut gl4 = Vec::<[f32; 10]>::new(); // V4 x S
 
     let mut af2 = Vec::<[f64; 2]>::new(); // V2
     let mut af3 = Vec::<[f64; 3]>::new(); // V3
@@ -335,7 +335,7 @@ pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
     Ok(parse_gl)
 }
 
-fn parse_samples_gl<const G: usize>(header: &Header, record: &Record, gl_vec: &mut Vec<[f64; G]>) -> Result<()> {
+fn parse_samples_gl<const G: usize>(header: &Header, record: &Record, gl_vec: &mut Vec<[f32; G]>) -> Result<()> {
     let samples = record.samples();
     let gl_series = samples.select("GL").context("No GL data found")?;
 
@@ -365,7 +365,7 @@ fn parse_samples_gl<const G: usize>(header: &Header, record: &Record, gl_vec: &m
 
                 // Normalize by the maximum GL to avoid possible underflow
                 // (This matches what PL does)
-                let prob = std::array::from_fn(|i| 10.0f64.powf(gl_arr[i] - max_gl));
+                let prob = std::array::from_fn(|i| 10.0f64.powf(gl_arr[i] - max_gl) as f32);
 
                 // If parsing any of the samples fails we will abort, so it's ok
                 // to push straight to the output vector.
@@ -381,7 +381,7 @@ fn parse_samples_gl<const G: usize>(header: &Header, record: &Record, gl_vec: &m
     Ok(())
 }
 
-fn parse_samples_pl<const G: usize>(header: &Header, record: &Record, gl_vec: &mut Vec<[f64; G]>) -> Result<()> {
+fn parse_samples_pl<const G: usize>(header: &Header, record: &Record, gl_vec: &mut Vec<[f32; G]>) -> Result<()> {
     let samples = record.samples();
     let pl_series = samples.select("PL").context("No PL data found")?;
 
@@ -404,7 +404,7 @@ fn parse_samples_pl<const G: usize>(header: &Header, record: &Record, gl_vec: &m
                     bail!("Not enough genotype likelihoods!")
                 }
 
-                let prob = std::array::from_fn(|i| 10.0f64.powf(-pl_arr[i] / 10.0));
+                let prob = std::array::from_fn(|i| 10.0f64.powf(-pl_arr[i] / 10.0) as f32);
 
                 // If parsing any of the samples fails we will abort, so it's ok
                 // to push straight to the output vector.
