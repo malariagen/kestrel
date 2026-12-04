@@ -1,14 +1,16 @@
 use std::num::NonZeroU64;
 
 use crate::{
-    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, backward_substitution, unmodified_n}
+    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, backward_substitution, unmodified_n}, simd::{LoadStore}
 };
 
 pub trait Objective<S, const N: usize> {
     fn objective(&self, x: &Vector<N>, eps: f64) -> f64;
 }
 
-pub trait GradHess<S, const N: usize> {
+// TODO: perhaps we could somehow tag S with L so it knows what the right type is
+// M can be separate, of course
+pub trait GradHess<S: LoadStore<L>, L, const N: usize> where {
     fn grad_hess(&self, x: &Vector<N>, eps: f64) -> (Vector<N>, Matrix<N>);
 }
 
@@ -45,7 +47,7 @@ impl Tuneables {
     }
 }
 
-pub fn solve_sqp<S, const N: usize, D: Objective<S, N> + GradHess<S, N>>(
+pub fn solve_sqp<S: LoadStore<L>, L, const N: usize, D: Objective<S, N> + GradHess<S, L, N>>(
     data: &D,
     x0: &Vector<N>,
     tune: &Tuneables,

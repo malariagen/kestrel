@@ -5,7 +5,7 @@ use ndarray::ArrayView1;
 
 pub fn calculate_m_matrices<const A: usize, const G: usize>(
     all_joint_genotypes: &MIis<G>,
-    allele_frequencies: &[[f64; A]],
+    allele_frequencies: &[[f32; A]],
 ) -> Vec<[[Vector<9>; G]; G]> {
     allele_frequencies
         .iter()
@@ -13,10 +13,10 @@ pub fn calculate_m_matrices<const A: usize, const G: usize>(
             std::array::from_fn(|gx| {
                 std::array::from_fn(|gy| {
                     let ((i, j), (k, l), iis_mode) = all_joint_genotypes[gx][gy];
-                    let pi = freq[i];
-                    let pj = freq[j];
-                    let pk = freq[k];
-                    let pl = freq[l];
+                    let pi = freq[i] as f64;
+                    let pj = freq[j] as f64;
+                    let pk = freq[k] as f64;
+                    let pl = freq[l] as f64;
 
                     iis::conditional_probabilities(pi, pj, pk, pl, iis_mode)
                 })

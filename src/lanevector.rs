@@ -1,11 +1,16 @@
 use crate::simd::Lane;
 
-pub struct LaneVector<L: Lane<f64>, const R: usize> {
+pub trait Float : Copy + PartialEq {}
+
+impl Float for f32 {}
+impl Float for f64 {}
+
+pub struct LaneVector<F: Float, L: Lane<F>, const R: usize> {
     lanes: Vec<[L; R]>,
-    rem: Vec<[f64; R]>,
+    rem: Vec<[F; R]>,
 }
 
-impl<L: Lane<f64>, const R: usize> LaneVector<L, R> {
+impl<F: Float, L: Lane<F>, const R: usize> LaneVector<F, L, R> {
     pub fn empty() -> Self {
         let lane_buf = Vec::new();
         let rem_buf = Vec::with_capacity(L::N);
@@ -36,11 +41,11 @@ impl<L: Lane<f64>, const R: usize> LaneVector<L, R> {
         &self.lanes
     }
 
-    pub fn rem(&self) -> &[[f64; R]] {
+    pub fn rem(&self) -> &[[F; R]] {
         &self.rem
     }
 
-    pub fn fill_from_slice(&mut self, rows: &[[f64; R]]) {
+    pub fn fill_from_slice(&mut self, rows: &[[F; R]]) {
         self.lanes.clear();
         self.rem.clear();
 
@@ -48,7 +53,8 @@ impl<L: Lane<f64>, const R: usize> LaneVector<L, R> {
         let mut block = [L::zero(); R];
 
         for row in rows {
-            if row.iter().any(|f| f.is_nan()) {
+            // Generic is_nan() check
+            if row.iter().any(|f| f != f) {
                 continue;
             }
 
@@ -77,15 +83,15 @@ impl<L: Lane<f64>, const R: usize> LaneVector<L, R> {
     }
 }
 
-pub struct LaneVectorBuilder<'a, L: Lane<f64>, const R: usize> {
+pub struct LaneVectorBuilder<'a, F: Float, L: Lane<F>, const R: usize> {
     // Not a complete fan of this, but it allows usage when you can't own the lv
-    lv: &'a mut LaneVector<L, R>,
+    lv: &'a mut LaneVector<F, L, R>,
     block: [L; R],
     curr_row: usize,
 }
 
-impl<'a, L: Lane<f64>, const R: usize> LaneVectorBuilder<'a, L, R> {
-    pub fn new(lv: &'a mut LaneVector<L, R>) -> Self {
+impl<'a, F: Float, L: Lane<F>, const R: usize> LaneVectorBuilder<'a, F, L, R> {
+    pub fn new(lv: &'a mut LaneVector<F, L, R>) -> Self {
         lv.lanes.clear();
         lv.rem.clear();
         Self {
@@ -96,10 +102,10 @@ impl<'a, L: Lane<f64>, const R: usize> LaneVectorBuilder<'a, L, R> {
     }
 
     #[inline(always)]
-    pub fn push(&mut self, row: &[f64; R]) {
+    pub fn push(&mut self, row: &[F; R]) {
         // Sometimes an individual hasn't been sequenced at a site, which
         // we represent as NaNs. This filters them out when it happens.
-        if row.iter().any(|f| f.is_nan()) {
+        if row.iter().any(|f| f != f) {
             return;
         }
 
@@ -116,9 +122,9 @@ impl<'a, L: Lane<f64>, const R: usize> LaneVectorBuilder<'a, L, R> {
     }
 
     #[inline(always)]
-    pub fn push_block<M: Lane<f64>>(&mut self, block: &[M; R]) {
+    pub fn push_block<M: Lane<F>>(&mut self, block: &[M; R]) {
         for i in 0..M::N {
-            let row: [f64; R] = std::array::from_fn(|r| block[r].get(i));
+            let row: [F; R] = std::array::from_fn(|r| block[r].get(i));
             self.push(&row);
         }
     }

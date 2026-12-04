@@ -1,18 +1,15 @@
 use crate::{
-    algebra::Vector,
-    lanevector::LaneVector,
-    log::Log,
-    simd::{Arith, Lane, LoadStore},
+    algebra::Vector, lanevector::LaneVector, log::Log, simd::{Arith, Lane, Load},
 };
 
 #[inline(always)]
-pub fn compute_jacquard_obj<S, L: Lane<f64>>(
-    p_mat: &LaneVector<L, 9>,
+pub fn compute_jacquard_obj<S, M: Lane<f32>>(
+    p_mat: &LaneVector<f32, M, 9>,
     x: &Vector<9>,
     eps: f64,
-) -> f64 where S: Arith<f64> + Log + LoadStore<L> {
-    let b = compute_obj_lane::<S, L>(p_mat.lanes(), x, eps);
-    let r = compute_obj_lane::<f64, f64>(p_mat.rem(), x, eps);
+) -> f64 where S: Arith<f64> + Log + Load<M> {
+    let b = compute_obj_lane::<S, M>(p_mat.lanes(), x, eps);
+    let r = compute_obj_lane::<f64, f32>(p_mat.rem(), x, eps);
 
     let n = p_mat.len() as f64;
 
@@ -20,8 +17,8 @@ pub fn compute_jacquard_obj<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_obj_lane<S, L: Lane<f64>>(blocks: &[[L; 9]], x: &[f64; 9], eps: f64) -> f64
-where S: Arith<f64> + Log + LoadStore<L> {
+fn compute_obj_lane<S, M: Lane<f32>>(blocks: &[[M; 9]], x: &[f64; 9], eps: f64) -> f64
+where S: Arith<f64> + Log + Load<M> {
     // 9
     let zx: [S; 9] = std::array::from_fn(|i| S::set(x[i]));
 

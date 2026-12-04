@@ -1,7 +1,5 @@
 use crate::{
-    algebra::{Matrix, Vector},
-    lanevector::LaneVector,
-    simd::{Arith, Lane, LoadStore},
+    algebra::{Matrix, Vector}, lanevector::LaneVector, simd::{Arith, Lane, Load, LoadStore},
 };
 
 // h - 8*8*45 = 2880 bytes
@@ -10,13 +8,13 @@ use crate::{
 const BLOCKS: usize = 32;
 
 #[inline(always)]
-pub fn compute_jacquard_grad_hess<S, L: Lane<f64>>(
-    p_mat: &LaneVector<L, 9>,
+pub fn compute_jacquard_grad_hess<S, M: Lane<f32>, L: Lane<f64>>(
+    p_mat: &LaneVector<f32, M, 9>,
     x: &Vector<9>,
     eps: f64,
-) -> (Vector<9>, Matrix<9>) where S: Arith<f64> + LoadStore<L> {
-    let (bg, bh) = compute_grad_hess_lane::<S, L>(p_mat.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane::<f64, f64>(p_mat.rem(), x, eps);
+) -> (Vector<9>, Matrix<9>) where S: Arith<f64> + Load<M> + LoadStore<L> {
+    let (bg, bh) = compute_grad_hess_lane::<S, M, L>(p_mat.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane::<f64, f32, f64>(p_mat.rem(), x, eps);
 
     let n = p_mat.len() as f64;
 
@@ -41,11 +39,11 @@ pub fn compute_jacquard_grad_hess<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane<S, L: Lane<f64>>(
-    blocks: &[[L; 9]],
+fn compute_grad_hess_lane<S, M: Lane<f32>, L: Lane<f64>>(
+    blocks: &[[M; 9]],
     x: &[f64; 9],
     eps: f64,
-) -> ([f64; 9], [f64; 45]) where S: Arith<f64> + LoadStore<L> {
+) -> ([f64; 9], [f64; 45]) where S: Arith<f64> + Load<M> + LoadStore<L> {
     // Hmm, in theory we could make individual variables for each g, h element
     let mut g = [L::zero(); 9];
 
@@ -75,10 +73,10 @@ fn compute_grad_hess_lane<S, L: Lane<f64>>(
     let (tiles, partial_tile) = blocks.as_chunks::<BLOCKS>();
 
     for tile in tiles.iter() {
-        tile_loop::<S, L>(tile, x, eps, &mut g, &mut h, &mut scaled_column_buf);
+        tile_loop::<S, M, L>(tile, x, eps, &mut g, &mut h, &mut scaled_column_buf);
     }
 
-    tile_loop::<S, L>(partial_tile, x, eps, &mut g, &mut h, &mut scaled_column_buf);
+    tile_loop::<S, M, L>(partial_tile, x, eps, &mut g, &mut h, &mut scaled_column_buf);
 
     let grad = std::array::from_fn(|i| S::load(&g[i]).radd());
     let hess = std::array::from_fn(|i| S::load(&h[i]).radd());
@@ -87,14 +85,14 @@ fn compute_grad_hess_lane<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn tile_loop<S, L: Lane<f64>>(
-    tile: &[[L; 9]],
+fn tile_loop<S, M: Lane<f32>, L: Lane<f64>>(
+    tile: &[[M; 9]],
     x: &[f64; 9],
     eps: f64,
     g: &mut [L; 9],
     h: &mut [L; 45],
     scaled_column_buf: &mut [[L; 9]; BLOCKS],
-) where S: Arith<f64> + LoadStore<L> {
+) where S: Arith<f64> + Load<M> + LoadStore<L> {
     let one = S::set(1.0);
     let ze = S::set(eps);
 

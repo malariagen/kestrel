@@ -1,4 +1,4 @@
-use crate::simd::{Arith, LoadStore, Vectorize};
+use crate::simd::{Arith, Load, Store, Vectorize};
 
 impl Vectorize for f64 {
     #[inline(always)]
@@ -7,24 +7,28 @@ impl Vectorize for f64 {
     }
 }
 
-impl LoadStore<f32> for f64 {
+impl Load<f32> for f64 {
     #[inline(always)]
     fn load(val: &f32) -> Self {
         *val as f64
     }
+}
 
+impl Store<f32> for f64 {
     #[inline(always)]
     fn store(self, val: &mut f32) {
         *val = self as f32;
     }
 }
 
-impl LoadStore<f64> for f64 {
+impl Load<f64> for f64 {
     #[inline(always)]
     fn load(val: &f64) -> Self {
         *val
     }
+}
 
+impl Store<f64> for f64 {
     #[inline(always)]
     fn store(self, val: &mut f64) {
         *val = self;

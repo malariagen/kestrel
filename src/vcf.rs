@@ -28,9 +28,9 @@ pub struct GenotypeLikelihoods {
 }
 
 pub struct AlleleFrequencies {
-    pub af2: Vec<[f64; 2]>,
-    pub af3: Vec<[f64; 3]>,
-    pub af4: Vec<[f64; 4]>,
+    pub af2: Vec<[f32; 2]>,
+    pub af3: Vec<[f32; 3]>,
+    pub af4: Vec<[f32; 4]>,
 }
 
 impl Genotypes {
@@ -113,9 +113,9 @@ pub fn parse_vcf_gt(file: &Path, parse_af: bool) -> Result<ParseGT> {
     let mut gt3 = Vec::<[u8; 2]>::new(); // V3 x S
     let mut gt4 = Vec::<[u8; 2]>::new(); // V4 x S
 
-    let mut af2 = Vec::<[f64; 2]>::new(); // V2
-    let mut af3 = Vec::<[f64; 3]>::new(); // V3
-    let mut af4 = Vec::<[f64; 4]>::new(); // V4
+    let mut af2 = Vec::<[f32; 2]>::new(); // V2
+    let mut af3 = Vec::<[f32; 3]>::new(); // V3
+    let mut af4 = Vec::<[f32; 4]>::new(); // V4
 
     for result in reader.records() {
         let record = result.context("Error reading record")?;
@@ -254,9 +254,9 @@ pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
     let mut gl3 = Vec::<[f32; 6]>::new(); // V3 x S
     let mut gl4 = Vec::<[f32; 10]>::new(); // V4 x S
 
-    let mut af2 = Vec::<[f64; 2]>::new(); // V2
-    let mut af3 = Vec::<[f64; 3]>::new(); // V3
-    let mut af4 = Vec::<[f64; 4]>::new(); // V4
+    let mut af2 = Vec::<[f32; 2]>::new(); // V2
+    let mut af3 = Vec::<[f32; 3]>::new(); // V3
+    let mut af4 = Vec::<[f32; 4]>::new(); // V4
 
     for result in reader.records() {
         let record = result.context("Error reading record")?;
@@ -445,7 +445,7 @@ fn count_snp_bases(record: &Record) -> Result<Option<usize>> {
     Ok(Some(num_bases))
 }
 
-fn parse_variant_af<const A: usize>(header: &Header, record: &Record) -> Result<[f64; A]> {
+fn parse_variant_af<const A: usize>(header: &Header, record: &Record) -> Result<[f32; A]> {
     let info = record.info();
     let af_info = info
         .get(header, "AF")
@@ -474,7 +474,7 @@ fn parse_variant_af<const A: usize>(header: &Header, record: &Record) -> Result<
             let ref_af = 1.0 - alt_sum.clamp(0.0, 1.0);
             af_arr[0] = ref_af;
 
-            Ok(af_arr)
+            Ok(af_arr.map(|a| a as f32))
         } else {
             bail!("Array {:?} does not contain floats", af_array);
         }

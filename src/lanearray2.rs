@@ -11,14 +11,14 @@ use crate::simd::Lane;
 // but that's worse for cache locality
 
 // We store the Matrix as two flat buffers instead (row major)
-pub struct LaneArray2<L: Lane<f64>, const G: usize> {
+pub struct LaneArray2<L: Lane<f32>, const G: usize> {
     pub lanes: Vec<[L; G]>,
-    pub rem: Vec<[f64; G]>,
+    pub rem: Vec<[f32; G]>,
     pub num_lanes: usize,
     pub num_rem: usize,
 }
 
-impl<L: Lane<f64>, const G: usize> LaneArray2<L, G> {
+impl<L: Lane<f32>, const G: usize> LaneArray2<L, G> {
     pub fn new(nums_samples: usize, num_sites: usize) -> Self {
         let num_lanes = num_sites / L::N;
         let num_rem = num_sites % L::N;
@@ -34,7 +34,7 @@ impl<L: Lane<f64>, const G: usize> LaneArray2<L, G> {
         }
     }
 
-    pub fn sample(&self, s: usize) -> (&[[L; G]], &[[f64; G]]) {
+    pub fn sample(&self, s: usize) -> (&[[L; G]], &[[f32; G]]) {
         let num_lanes = self.num_lanes;
         let num_rem = self.num_rem;
 
@@ -45,7 +45,7 @@ impl<L: Lane<f64>, const G: usize> LaneArray2<L, G> {
 }
 
 // TODO bounds checks
-pub fn convert_to_lanes<L: Lane<f64>, const G: usize>(genotype_likelihoods: ArrayView2<[f64; G]>) -> LaneArray2<L, G> {
+pub fn convert_to_lanes<L: Lane<f32>, const G: usize>(genotype_likelihoods: ArrayView2<[f32; G]>) -> LaneArray2<L, G> {
     let (num_v, num_s) = genotype_likelihoods.dim();
 
     let mut lane_array = LaneArray2::<L, G>::new(num_s, num_v);

@@ -1,6 +1,6 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, LoadStore, Vectorize, lane::{f32x8, f64x8}};
+use crate::simd::{Arith, Load, Store, Vectorize, lane::{f32x8, f64x8}};
 
 impl Vectorize for __m512d {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
@@ -12,24 +12,28 @@ impl Vectorize for __m512d {
     }
 }
 
-impl LoadStore<f32x8> for __m512d {
+impl Load<f32x8> for __m512d {
     #[inline(always)]
     fn load(val: &f32x8) -> Self {
         unsafe { _mm512_cvtps_pd(_mm256_load_ps(val.0.as_ptr())) }
     }
+}
 
+impl Load<f64x8> for __m512d {
+    #[inline(always)]
+    fn load(val: &f64x8) -> Self {
+        unsafe { _mm512_load_pd(val.0.as_ptr()) }
+    }
+}
+
+impl Store<f32x8> for __m512d {
     #[inline(always)]
     fn store(self, val: &mut f32x8) {
         unsafe { _mm256_store_ps(val.0.as_mut_ptr(), _mm512_cvtpd_ps(self)) }
     }
 }
 
-impl LoadStore<f64x8> for __m512d {
-    #[inline(always)]
-    fn load(val: &f64x8) -> Self {
-        unsafe { _mm512_load_pd(val.0.as_ptr()) }
-    }
-
+impl Store<f64x8> for __m512d {
     #[inline(always)]
     fn store(self, val: &mut f64x8) {
         unsafe { _mm512_store_pd(val.0.as_mut_ptr(), self) }

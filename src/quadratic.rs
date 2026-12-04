@@ -1,7 +1,5 @@
 use crate::{
-    algebra::Matrix,
-    lanevector::LaneVector,
-    simd::{Arith, Lane, LoadStore},
+    algebra::Matrix, lanevector::LaneVector, simd::{Arith, Lane, Load, LoadStore},
 };
 
 // h - 8*8*45 = 2880 bytes
@@ -10,12 +8,12 @@ use crate::{
 const BLOCKS: usize = 32;
 
 #[inline(always)]
-pub fn compute_gram_matrix<S, L: Lane<f64>>(a_mat: &LaneVector<L, 9>, n: usize) -> Matrix<9> where S: Arith<f64> + LoadStore<L> {
+pub fn compute_gram_matrix<S, M: Lane<f64>, L: Lane<f64>>(a_mat: &LaneVector<f64, M, 9>, n: usize) -> Matrix<9> where S: Arith<f64> + Load<M> + LoadStore<L> {
     let blocks = a_mat.lanes();
     let remainder = a_mat.rem();
 
-    let ba = compute_quadratic_lane::<S, L>(blocks);
-    let ra = compute_quadratic_lane::<f64, f64>(remainder);
+    let ba = compute_quadratic_lane::<S, _, L>(blocks);
+    let ra = compute_quadratic_lane::<f64, _, f64>(remainder);
 
     let mut ata = [[0.0f64; 9]; 9];
 
@@ -33,7 +31,7 @@ pub fn compute_gram_matrix<S, L: Lane<f64>>(a_mat: &LaneVector<L, 9>, n: usize) 
 }
 
 #[inline(always)]
-fn compute_quadratic_lane<S, L: Lane<f64>>(blocks: &[[L; 9]]) -> [f64; 45] where S: Arith<f64> + LoadStore<L> {
+fn compute_quadratic_lane<S, M: Lane<f64>, L: Lane<f64>>(blocks: &[[M; 9]]) -> [f64; 45] where S: Arith<f64> + Load<M> + LoadStore<L> {
     // Hmm, in theory we could make individual variables for each h element
     // For 32 regs this could be done in two loops...
 
@@ -55,10 +53,10 @@ fn compute_quadratic_lane<S, L: Lane<f64>>(blocks: &[[L; 9]]) -> [f64; 45] where
     let (tiles, partial_tile) = blocks.as_chunks::<BLOCKS>();
 
     for tile in tiles.iter() {
-        tile_loop::<S, L>(tile, &mut h);
+        tile_loop::<S, M, L>(tile, &mut h);
     }
 
-    tile_loop::<S, L>(partial_tile, &mut h);
+    tile_loop::<S, M, L>(partial_tile, &mut h);
 
     let ata = std::array::from_fn(|i| S::load(&h[i]).radd());
 
@@ -66,7 +64,7 @@ fn compute_quadratic_lane<S, L: Lane<f64>>(blocks: &[[L; 9]]) -> [f64; 45] where
 }
 
 #[inline(always)]
-fn tile_loop<S, L: Lane<f64>>(tile: &[[L; 9]], h: &mut [L; 45]) where S: Arith<f64> + LoadStore<L> {
+fn tile_loop<S, M: Lane<f64>, L: Lane<f64>>(tile: &[[M; 9]], h: &mut [L; 45]) where S: Arith<f64> + Load<M> + LoadStore<L> {
     // Compute first 15 elements
     {
         // Row 0

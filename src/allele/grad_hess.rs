@@ -1,42 +1,40 @@
 use crate::{
-    algebra::{Matrix, Vector},
-    lanevector::LaneVector,
-    simd::{Arith, Lane, LoadStore},
+    algebra::{Matrix, Vector}, lanevector::LaneVector, simd::{Arith, Lane, Load},
 };
 
-pub trait AlleleGradHess<const A: usize, const G: usize>: Lane<f64> {
-    fn compute_grad_hess<S: Arith<f64> + LoadStore<Self>>(likelihood_mats: &LaneVector<Self, G>, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>);
+pub trait AlleleGradHess<const A: usize, const G: usize>: Lane<f32> {
+    fn compute_grad_hess<S: Arith<f64> + Load<Self>>(likelihood_mats: &LaneVector<f32, Self, G>, x: &Vector<A>, eps: f64) -> (Vector<A>, Matrix<A>);
 }
 
-impl<L: Lane<f64>> AlleleGradHess<2, 3> for L {
+impl<M: Lane<f32>> AlleleGradHess<2, 3> for M {
     #[inline(always)]
-    fn compute_grad_hess<S: Arith<f64> + LoadStore<L>>(likelihood_mats: &LaneVector<Self, 3>, x: &Vector<2>, eps: f64) -> (Vector<2>, Matrix<2>) {
-        compute_grad_hess_generic2::<S, L>(likelihood_mats, x, eps)
+    fn compute_grad_hess<S: Arith<f64> + Load<M>>(likelihood_mats: &LaneVector<f32, Self, 3>, x: &Vector<2>, eps: f64) -> (Vector<2>, Matrix<2>) {
+        compute_grad_hess_generic2::<S, M>(likelihood_mats, x, eps)
     }
 }
 
-impl<L: Lane<f64>> AlleleGradHess<3, 6> for L {
+impl<M: Lane<f32>> AlleleGradHess<3, 6> for M {
     #[inline(always)]
-    fn compute_grad_hess<S: Arith<f64> + LoadStore<L>>(likelihood_mats: &LaneVector<Self, 6>, x: &Vector<3>, eps: f64) -> (Vector<3>, Matrix<3>) {
-        compute_grad_hess_generic3::<S, L>(likelihood_mats, x, eps)
+    fn compute_grad_hess<S: Arith<f64> + Load<M>>(likelihood_mats: &LaneVector<f32, Self, 6>, x: &Vector<3>, eps: f64) -> (Vector<3>, Matrix<3>) {
+        compute_grad_hess_generic3::<S, M>(likelihood_mats, x, eps)
     }
 }
 
-impl<L: Lane<f64>> AlleleGradHess<4, 10> for L {
+impl<M: Lane<f32>> AlleleGradHess<4, 10> for M {
     #[inline(always)]
-    fn compute_grad_hess<S: Arith<f64> + LoadStore<L>>(likelihood_mats: &LaneVector<Self, 10>, x: &Vector<4>, eps: f64) -> (Vector<4>, Matrix<4>) {
-        compute_grad_hess_generic4::<S, L>(likelihood_mats, x, eps)
+    fn compute_grad_hess<S: Arith<f64> + Load<M>>(likelihood_mats: &LaneVector<f32, Self, 10>, x: &Vector<4>, eps: f64) -> (Vector<4>, Matrix<4>) {
+        compute_grad_hess_generic4::<S, M>(likelihood_mats, x, eps)
     }
 }
 
 #[inline(always)]
-fn compute_grad_hess_generic2<S, L: Lane<f64>>(
-    likelihood_mats: &LaneVector<L, 3>,
+fn compute_grad_hess_generic2<S, M: Lane<f32>>(
+    likelihood_mats: &LaneVector<f32, M, 3>,
     x: &Vector<2>,
     eps: f64,
-) -> (Vector<2>, Matrix<2>) where S: Arith<f64> + LoadStore<L> {
-    let (bg, bh) = compute_grad_hess_lane2::<S, L>(likelihood_mats.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane2::<f64, f64>(likelihood_mats.rem(), x, eps);
+) -> (Vector<2>, Matrix<2>) where S: Arith<f64> + Load<M> {
+    let (bg, bh) = compute_grad_hess_lane2::<S, M>(likelihood_mats.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane2::<f64, f32>(likelihood_mats.rem(), x, eps);
 
     let n = likelihood_mats.len() as f64;
 
@@ -46,13 +44,13 @@ fn compute_grad_hess_generic2<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_generic3<S, L: Lane<f64>>(
-    likelihood_mats: &LaneVector<L, 6>,
+fn compute_grad_hess_generic3<S, M: Lane<f32>>(
+    likelihood_mats: &LaneVector<f32, M, 6>,
     x: &Vector<3>,
     eps: f64,
-) -> (Vector<3>, Matrix<3>) where S: Arith<f64> + LoadStore<L> {
-    let (bg, bh) = compute_grad_hess_lane3::<S, L>(likelihood_mats.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane3::<f64, f64>(likelihood_mats.rem(), x, eps);
+) -> (Vector<3>, Matrix<3>) where S: Arith<f64> + Load<M> {
+    let (bg, bh) = compute_grad_hess_lane3::<S, M>(likelihood_mats.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane3::<f64, f32>(likelihood_mats.rem(), x, eps);
 
     let n = likelihood_mats.len() as f64;
 
@@ -62,13 +60,13 @@ fn compute_grad_hess_generic3<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_generic4<S, L: Lane<f64>>(
-    likelihood_mats: &LaneVector<L, 10>,
+fn compute_grad_hess_generic4<S, M: Lane<f32>>(
+    likelihood_mats: &LaneVector<f32, M, 10>,
     x: &Vector<4>,
     eps: f64,
-) -> (Vector<4>, Matrix<4>) where S: Arith<f64> + LoadStore<L> {
-    let (bg, bh) = compute_grad_hess_lane4::<S, L>(likelihood_mats.lanes(), x, eps);
-    let (rg, rh) = compute_grad_hess_lane4::<f64, f64>(likelihood_mats.rem(), x, eps);
+) -> (Vector<4>, Matrix<4>) where S: Arith<f64> + Load<M> {
+    let (bg, bh) = compute_grad_hess_lane4::<S, M>(likelihood_mats.lanes(), x, eps);
+    let (rg, rh) = compute_grad_hess_lane4::<f64, f32>(likelihood_mats.rem(), x, eps);
 
     let n = likelihood_mats.len() as f64;
 
@@ -105,11 +103,11 @@ fn build_grad_hess<const A: usize, const G: usize>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane2<S, L: Lane<f64>>(
-    blocks: &[[L; 3]],
+fn compute_grad_hess_lane2<S, M>(
+    blocks: &[[M; 3]],
     x: &Vector<2>,
     eps: f64,
-) -> ([f64; 2], [f64; 3]) where S: Arith<f64> + LoadStore<L> {
+) -> ([f64; 2], [f64; 3]) where S: Arith<f64> + Load<M> {
     // 4
     let mut zg0 = S::zero();
     let mut zg1 = S::zero();
@@ -170,11 +168,11 @@ fn compute_grad_hess_lane2<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane3<S, L: Lane<f64>>(
-    blocks: &[[L; 6]],
+fn compute_grad_hess_lane3<S, M>(
+    blocks: &[[M; 6]],
     x: &Vector<3>,
     eps: f64,
-) -> ([f64; 3], [f64; 6]) where S: Arith<f64> + LoadStore<L> {
+) -> ([f64; 3], [f64; 6]) where S: Arith<f64> + Load<M> {
     // 4
     let mut zg0 = S::zero();
     let mut zg1 = S::zero();
@@ -261,11 +259,11 @@ fn compute_grad_hess_lane3<S, L: Lane<f64>>(
 }
 
 #[inline(always)]
-fn compute_grad_hess_lane4<S, L: Lane<f64>>(
-    blocks: &[[L; 10]],
+fn compute_grad_hess_lane4<S, M>(
+    blocks: &[[M; 10]],
     x: &Vector<4>,
     eps: f64,
-) -> ([f64; 4], [f64; 10]) where S: Arith<f64> + LoadStore<L> {
+) -> ([f64; 4], [f64; 10]) where S: Arith<f64> + Load<M> {
     // 4
     let mut zg0 = S::zero();
     let mut zg1 = S::zero();

@@ -8,8 +8,22 @@ pub mod lane;
 pub mod scalar;
 pub mod simd;
 
-pub trait LoadStore<L> {
+// TODO need to make a Register/SIMD type
+// That type knows what it's scalar value is, and then it impls Arith
+// for that type
+
+// Then we have a data/storage type (arrays of scalars) that can be load/store
+// And the SIMD type knows its native storage type
+
+pub trait LoadStore<L> : Load<L> + Store<L> {}
+
+impl<T, L> LoadStore<L> for T where T: Load<L> + Store<L> {}
+
+pub trait Load<L> {
     fn load(val: &L) -> Self;
+}
+
+pub trait Store<L> {
     fn store(self, val: &mut L);
 }
 

@@ -6,12 +6,12 @@ use crate::{
 };
 
 #[inline(always)]
-pub fn calculate_mixture_component_matrix<S, L: Lane<f64>, M: Lane<f64>, const A: usize, const G: usize>(
+pub fn calculate_mixture_component_matrix<S, L: Lane<f32>, M: Lane<f32>, const A: usize, const G: usize>(
     all_joint_genotypes: &MIis<G>,
     allele_frequencies: &[[L; A]],
     likelihoods_x: &[[L; G]],
     likelihoods_y: &[[L; G]],
-    builder: &mut LaneVectorBuilder<M, 9>,
+    builder: &mut LaneVectorBuilder<f32, M, 9>,
 ) where S: Arith<f64> + LoadStore<L> {
     let len = allele_frequencies.len();
     assert!(likelihoods_x.len() == len);
@@ -49,6 +49,8 @@ pub fn calculate_mixture_component_matrix<S, L: Lane<f64>, M: Lane<f64>, const A
             }
         }
 
+        // IMPORTANT : normalize here before writing to output block
+
         let mut out = [L::zero(); 9];
 
         for k in 0..9 {
@@ -60,11 +62,11 @@ pub fn calculate_mixture_component_matrix<S, L: Lane<f64>, M: Lane<f64>, const A
 }
 
 #[inline(always)]
-pub fn calculate_mixture_component_matrix2<S, L: Lane<f64>, M: Lane<f64>>(
+pub fn calculate_mixture_component_matrix2<S, L: Lane<f32>, M: Lane<f32>>(
     allele_frequencies: &[[L; 2]],
     likelihoods_x: &[[L; 3]],
     likelihoods_y: &[[L; 3]],
-    builder: &mut LaneVectorBuilder<M, 9>,
+    builder: &mut LaneVectorBuilder<f32, M, 9>,
 ) where S: Arith<f64> + LoadStore<L> {
     let len = allele_frequencies.len();
     assert!(likelihoods_x.len() == len);
@@ -82,7 +84,7 @@ pub fn calculate_mixture_component_matrix2<S, L: Lane<f64>, M: Lane<f64>>(
 }
 
 // It is possible to pre-calculate the conditional probability matrix M for each locus, and then re-use it for
-// each pair of individuals (x, y). However, that requires loading 9 x 9 = 81 doubles, as opposed to just
+// each pair of individuals (x, y). However, that requires loading 9 x 9 = 81 floats, as opposed to just
 // 2 for the allele frequencies. Furthermore, once you have loaded that matrix M, it takes
 // 3 x 3 = 9 muls to get g, and 9 x 9 = 81 FMAs. The function below takes 9 muls to get g, 18 mul/adds to get
 // the M entries, and then 45 FMAs. Even if you were to store only the 45 non-zero entries of M in memory, you
@@ -93,8 +95,8 @@ pub fn calculate_mixture_component_matrix2<S, L: Lane<f64>, M: Lane<f64>>(
 // We don't have analogous mixture_row3 and mixture_row4 functions since those have 36 and 100 cases respectively,
 // and the compiler struggles to optimize that. Hence leave those to the general function.
 #[inline(always)]
-fn mixture_row2<S, L: Lane<f64>, M: Lane<f64>>(
-    builder: &mut LaneVectorBuilder<M, 9>,
+fn mixture_row2<S, L: Lane<f32>, M: Lane<f32>>(
+    builder: &mut LaneVectorBuilder<f32, M, 9>,
     like_x: &[L; 3],
     like_y: &[L; 3],
     af: &[L; 2],
@@ -225,6 +227,8 @@ fn mixture_row2<S, L: Lane<f64>, M: Lane<f64>>(
         a[7] = g.fma(q3, a[7]);
         a[8] = g.fma(q2.mul(q2), a[8]);
     }
+
+    // IMPORTANT : normalize here before writing to output block
 
     let mut out = [L::zero(); 9];
 
