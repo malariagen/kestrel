@@ -98,4 +98,9 @@ impl Arith<f64> for __m512d {
     fn radd(self) -> f64 {
         unsafe { _mm512_reduce_add_pd(self) }
     }
+
+    #[inline(always)]
+    fn max(self, other: Self) -> Self {
+        unsafe { _mm512_max_pd(self, other) }
+    }
 }

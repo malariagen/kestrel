@@ -40,6 +40,7 @@ pub trait Arith<T>: Copy {
     fn fnma(self, a: Self, b: Self) -> Self;
     fn fnms(self, a: Self, b: Self) -> Self;
     fn radd(self) -> T;
+    fn max(self, other: Self) -> Self;
 }
 
 pub trait Lane<T>: Copy + Sync {

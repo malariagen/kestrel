@@ -51,10 +51,9 @@ pub fn calculate_mixture_component_matrix<S, L: Lane<f32>, M: Lane<f32>, const A
             }
         }
 
-        // IMPORTANT : normalize here before writing to output block
+        normalize(&mut a);
 
         let mut out = [L::zero(); 9];
-
         for k in 0..9 {
             a[k].store(&mut out[k]);
         }
@@ -234,13 +233,39 @@ fn mixture_row2<S, L: Lane<f32>, M: Lane<f32>>(
         a[8] = g.fma(q2.mul(q2), a[8]);
     }
 
-    // IMPORTANT : normalize here before writing to output block
+    normalize(&mut a);
 
     let mut out = [L::zero(); 9];
-
     for k in 0..9 {
         a[k].store(&mut out[k]);
     }
 
     builder.push_block(&out);
+}
+
+// The objective function for Jacquard coefficients is scale-invariant
+// So we can normalize each vector a_l by its maximum element (which becomes 1)
+// This will keep the elements within the exponent range of an f32
+#[inline(always)]
+fn normalize<S: Arith<f64>>(a: &mut [S; 9]) {
+
+    // These pair-wise operations can be executed independently
+    let m01 = a[0].max(a[1]);
+    let m23 = a[2].max(a[3]);
+    let m45 = a[4].max(a[5]);
+    let m67 = a[6].max(a[7]);
+
+    let m0123 = m01.max(m23);
+    let m4567 = m45.max(m67);
+
+    let m01234567 = m0123.max(m4567);
+
+    let max = m01234567.max(a[8]);
+
+    // Each a_l row is non-negative. If it happens to be identically zero,
+    // then the max will be zero, and division by zero is NaN, which
+    // will get filtered out (good)
+    for s in a {
+        *s = s.div(max)
+    }
 }

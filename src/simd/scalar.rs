@@ -90,4 +90,9 @@ impl Arith<f64> for f64 {
     fn radd(self) -> f64 {
         self
     }
+
+    #[inline(always)]
+    fn max(self, other: Self) -> Self {
+        self.max(other)
+    }
 }

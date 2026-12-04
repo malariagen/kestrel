@@ -108,4 +108,9 @@ impl Arith<f64> for __m256d {
         // Now convert lower half to f64
         return unsafe { _mm_cvtsd_f64(sum64) };
     }
+
+    #[inline(always)]
+    fn max(self, other: Self) -> Self {
+        unsafe { _mm256_max_pd(self, other) }
+    }
 }
