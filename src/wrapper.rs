@@ -12,7 +12,6 @@ use crate::{
     vcf::{AlleleFrequencies, GenotypeLikelihoods, Genotypes},
 };
 
-
 pub fn calculate_relatedness_coefficients_gt(
     genotypes: Genotypes,
     allele_frequencies: Option<AlleleFrequencies>,
@@ -44,29 +43,28 @@ pub fn calculate_relatedness_coefficients_gt(
     let outputs = match simd {
         #[cfg(target_arch = "x86_64")]
         Simd::Avx2 => {
-                    use crate::simd::lane::f64x4;
-                    use std::arch::x86_64::__m256d;
+            use crate::simd::lane::f64x4;
+            use std::arch::x86_64::__m256d;
             crate::coefficients::calculate_coefficients_gt::<__m256d, f64x4>(
-            genotypes,
-            allele_frequencies,
-            &mut thread_pool,
-            iterations,
-            num_samples,
-        )
-        },
+                genotypes,
+                allele_frequencies,
+                &mut thread_pool,
+                iterations,
+                num_samples,
+            )
+        }
         #[cfg(target_arch = "x86_64")]
         Simd::Avx512 => {
-
-                    use crate::simd::lane::f64x8;
-                    use std::arch::x86_64::__m512d;
+            use crate::simd::lane::f64x8;
+            use std::arch::x86_64::__m512d;
             crate::coefficients::calculate_coefficients_gt::<__m512d, f64x8>(
-            genotypes,
-            allele_frequencies,
-            &mut thread_pool,
-            iterations,
-            num_samples,
-        )
-    },
+                genotypes,
+                allele_frequencies,
+                &mut thread_pool,
+                iterations,
+                num_samples,
+            )
+        }
         #[cfg(target_arch = "aarch64")]
         Simd::Neon => crate::coefficients::calculate_coefficients_gt::<float64x2_t, NeonLane>(
             genotypes,
@@ -126,27 +124,27 @@ pub fn calculate_relatedness_coefficients_gl(
         None => {
             calculated_af = match simd {
                 #[cfg(target_arch = "x86_64")]
-                    Simd::Avx512 => {
+                Simd::Avx512 => {
                     use crate::simd::lane::{f32x8, f64x8};
                     use std::arch::x86_64::__m512d;
-                        crate::allele::calculate_allele_frequencies::<__m512d, f32x8, f64x8>(
+                    crate::allele::calculate_allele_frequencies::<__m512d, f32x8, f64x8>(
                         &genotype_likelihoods,
                         &mut thread_pool,
                         iterations,
                         maf,
                     )
-            },
+                }
                 #[cfg(target_arch = "x86_64")]
                 Simd::Avx2 => {
                     use crate::simd::lane::{f32x4, f64x4};
                     use std::arch::x86_64::__m256d;
                     crate::allele::calculate_allele_frequencies::<__m256d, f32x4, f64x4>(
-                    &genotype_likelihoods,
-                    &mut thread_pool,
-                    iterations,
-                    maf,
-                )
-            },
+                        &genotype_likelihoods,
+                        &mut thread_pool,
+                        iterations,
+                        maf,
+                    )
+                }
                 #[cfg(target_arch = "aarch64")]
                 Simd::Neon => crate::allele::calculate_allele_frequencies::<float64x2_t, f64x2>(
                     &genotype_likelihoods,
@@ -253,7 +251,10 @@ pub struct GlAf<L: Lane<f32>> {
 // Multi-allelic sites ... never again
 // This function takes ownership of the input arrays so that they are dropped as soon as we don't need them anymore
 // (They take up a lot of memory)
-fn split_gl_af<L: Lane<f32>>(genotype_likelihoods: GenotypeLikelihoods, allele_frequencies: AlleleFrequencies) -> GlAf<L> {
+fn split_gl_af<L: Lane<f32>>(
+    genotype_likelihoods: GenotypeLikelihoods,
+    allele_frequencies: AlleleFrequencies,
+) -> GlAf<L> {
     let num_variants = genotype_likelihoods.variants;
     let num_samples = genotype_likelihoods.samples;
 

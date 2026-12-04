@@ -1,15 +1,15 @@
 use core::arch::aarch64::*;
 
-use crate::arith::{Arith, LoadStore, Vectorize};
 use crate::arith::lane::f64x2;
+use crate::arith::{Arith, LoadStore, Vectorize};
 
 impl Vectorize for float64x2_t {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
         #[target_feature(enable = "neon")]
-        fn inner<F: FnOnce() ->R, R>(f: F) -> R {
+        fn inner<F: FnOnce() -> R, R>(f: F) -> R {
             f()
         }
-        unsafe { inner(f)}
+        unsafe { inner(f) }
     }
 }
 

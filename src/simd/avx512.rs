@@ -1,14 +1,17 @@
 use core::arch::x86_64::*;
 
-use crate::simd::{Arith, Load, Store, Vectorize, lane::{f32x8, f64x8}};
+use crate::simd::{
+    Arith, Load, Store, Vectorize,
+    lane::{f32x8, f64x8},
+};
 
 impl Vectorize for __m512d {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
         #[target_feature(enable = "avx512f,avx512bw,avx512cd,avx512dq,avx512vl")]
-        fn inner<F: FnOnce() ->R, R>(f: F) -> R {
+        fn inner<F: FnOnce() -> R, R>(f: F) -> R {
             f()
         }
-        unsafe { inner(f)}
+        unsafe { inner(f) }
     }
 }
 

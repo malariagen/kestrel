@@ -1,7 +1,9 @@
 use std::num::NonZeroU64;
 
 use crate::{
-    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, backward_substitution, unmodified_n}, simd::{LoadStore}
+    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one},
+    cholesky::{self, backward_substitution, unmodified_n},
+    simd::LoadStore,
 };
 
 pub trait Objective<S, const N: usize> {
@@ -10,7 +12,7 @@ pub trait Objective<S, const N: usize> {
 
 // TODO: perhaps we could somehow tag S with L so it knows what the right type is
 // M can be separate, of course
-pub trait GradHess<S: LoadStore<L>, L, const N: usize> where {
+pub trait GradHess<S: LoadStore<L>, L, const N: usize> {
     fn grad_hess(&self, x: &Vector<N>, eps: f64) -> (Vector<N>, Matrix<N>);
 }
 

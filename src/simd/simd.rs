@@ -15,22 +15,24 @@ impl Simd {
     pub fn detect() -> Self {
         // These extensions correspond to x86-64-v4
         #[cfg(target_arch = "x86_64")]
-        if is_x86_feature_detected!("avx512f") &&
-           is_x86_feature_detected!("avx512bw") &&
-           is_x86_feature_detected!("avx512cd") &&
-           is_x86_feature_detected!("avx512dq") &&
-           is_x86_feature_detected!("avx512vl") {
+        if is_x86_feature_detected!("avx512f")
+            && is_x86_feature_detected!("avx512bw")
+            && is_x86_feature_detected!("avx512cd")
+            && is_x86_feature_detected!("avx512dq")
+            && is_x86_feature_detected!("avx512vl")
+        {
             log::info!("AVX-512 detected, using SIMD intrinsics");
             return Simd::Avx512;
         }
 
         // And these correspond to the useful parts of x86-64-v3
         #[cfg(target_arch = "x86_64")]
-        if is_x86_feature_detected!("avx2") &&
-           is_x86_feature_detected!("fma") &&
-           is_x86_feature_detected!("bmi1") &&
-           is_x86_feature_detected!("bmi2") &&
-           is_x86_feature_detected!("lzcnt") {
+        if is_x86_feature_detected!("avx2")
+            && is_x86_feature_detected!("fma")
+            && is_x86_feature_detected!("bmi1")
+            && is_x86_feature_detected!("bmi2")
+            && is_x86_feature_detected!("lzcnt")
+        {
             log::info!("AVX2 detected, using SIMD intrinsics");
             return Simd::Avx2;
         }

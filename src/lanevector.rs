@@ -1,6 +1,6 @@
 use crate::simd::Lane;
 
-pub trait Float : Copy + PartialEq {}
+pub trait Float: Copy + PartialEq {}
 
 impl Float for f32 {}
 impl Float for f64 {}

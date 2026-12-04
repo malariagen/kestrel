@@ -134,7 +134,6 @@ impl Lane<f64> for f64x2 {
     }
 }
 
-
 #[repr(align(32))]
 #[derive(Clone, Copy, Debug)]
 #[allow(non_camel_case_types)]

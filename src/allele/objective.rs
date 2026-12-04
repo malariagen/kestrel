@@ -1,16 +1,22 @@
 use crate::{
-    algebra::Vector, lanevector::LaneVector, log::Log, simd::{Arith, Lane, Load},
+    algebra::Vector,
+    lanevector::LaneVector,
+    log::Log,
+    simd::{Arith, Lane, Load},
 };
 
 pub trait AlleleObjective<const A: usize, const G: usize>: Lane<f32> {
-    fn compute_objective<S>(likelihood_mats: &LaneVector<f32, Self, G>, x: &Vector<A>, eps: f64)
-    -> f64 where S: Arith<f64> + Load<Self> + Log;
+    fn compute_objective<S>(likelihood_mats: &LaneVector<f32, Self, G>, x: &Vector<A>, eps: f64) -> f64
+    where
+        S: Arith<f64> + Load<Self> + Log;
 }
 
 impl<M: Lane<f32>> AlleleObjective<2, 3> for M {
     #[inline(always)]
     fn compute_objective<S>(likelihood_mats: &LaneVector<f32, M, 3>, x: &Vector<2>, eps: f64) -> f64
-    where S: Arith<f64> + Load<Self> + Log {
+    where
+        S: Arith<f64> + Load<Self> + Log,
+    {
         compute_obj_generic2::<S, M>(likelihood_mats, x, eps)
     }
 }
@@ -18,7 +24,9 @@ impl<M: Lane<f32>> AlleleObjective<2, 3> for M {
 impl<M: Lane<f32>> AlleleObjective<3, 6> for M {
     #[inline(always)]
     fn compute_objective<S>(likelihood_mats: &LaneVector<f32, M, 6>, x: &Vector<3>, eps: f64) -> f64
-    where S: Arith<f64> + Load<Self> + Log {
+    where
+        S: Arith<f64> + Load<Self> + Log,
+    {
         compute_obj_generic3::<S, M>(likelihood_mats, x, eps)
     }
 }
@@ -26,17 +34,18 @@ impl<M: Lane<f32>> AlleleObjective<3, 6> for M {
 impl<M: Lane<f32>> AlleleObjective<4, 10> for M {
     #[inline(always)]
     fn compute_objective<S>(likelihood_mats: &LaneVector<f32, M, 10>, x: &Vector<4>, eps: f64) -> f64
-    where S: Arith<f64> + Load<Self> + Log {
+    where
+        S: Arith<f64> + Load<Self> + Log,
+    {
         compute_obj_generic4::<S, M>(likelihood_mats, x, eps)
     }
 }
 
 #[inline(always)]
-fn compute_obj_generic2<S, M: Lane<f32>>(
-    likelihood_mats: &LaneVector<f32, M, 3>,
-    x: &Vector<2>,
-    eps: f64,
-) -> f64 where S: Arith<f64> + Log + Load<M> {
+fn compute_obj_generic2<S, M: Lane<f32>>(likelihood_mats: &LaneVector<f32, M, 3>, x: &Vector<2>, eps: f64) -> f64
+where
+    S: Arith<f64> + Log + Load<M>,
+{
     let blocks = likelihood_mats.lanes();
     let remainder = likelihood_mats.rem();
 
@@ -49,11 +58,10 @@ fn compute_obj_generic2<S, M: Lane<f32>>(
 }
 
 #[inline(always)]
-fn compute_obj_generic3<S, M: Lane<f32>>(
-    likelihood_mats: &LaneVector<f32, M, 6>,
-    x: &Vector<3>,
-    eps: f64,
-) -> f64 where S: Arith<f64> + Log + Load<M> {
+fn compute_obj_generic3<S, M: Lane<f32>>(likelihood_mats: &LaneVector<f32, M, 6>, x: &Vector<3>, eps: f64) -> f64
+where
+    S: Arith<f64> + Log + Load<M>,
+{
     let blocks = likelihood_mats.lanes();
     let remainder = likelihood_mats.rem();
 
@@ -66,11 +74,10 @@ fn compute_obj_generic3<S, M: Lane<f32>>(
 }
 
 #[inline(always)]
-fn compute_obj_generic4<S, M: Lane<f32>>(
-    likelihood_mats: &LaneVector<f32, M, 10>,
-    x: &Vector<4>,
-    eps: f64,
-) -> f64 where S: Arith<f64> + Log + Load<M> {
+fn compute_obj_generic4<S, M: Lane<f32>>(likelihood_mats: &LaneVector<f32, M, 10>, x: &Vector<4>, eps: f64) -> f64
+where
+    S: Arith<f64> + Log + Load<M>,
+{
     let blocks = likelihood_mats.lanes();
     let remainder = likelihood_mats.rem();
 
@@ -83,7 +90,10 @@ fn compute_obj_generic4<S, M: Lane<f32>>(
 }
 
 #[inline(always)]
-fn compute_obj_lane2<S, M: Lane<f32>>(blocks: &[[M; 3]], x: &Vector<2>, eps: f64) -> f64 where S: Arith<f64> + Log + Load<M> {
+fn compute_obj_lane2<S, M: Lane<f32>>(blocks: &[[M; 3]], x: &Vector<2>, eps: f64) -> f64
+where
+    S: Arith<f64> + Log + Load<M>,
+{
     // 4
     let mut zs = S::zero();
     let ze = S::set(eps);
@@ -113,7 +123,10 @@ fn compute_obj_lane2<S, M: Lane<f32>>(blocks: &[[M; 3]], x: &Vector<2>, eps: f64
 }
 
 #[inline(always)]
-fn compute_obj_lane3<S, M: Lane<f32>>(blocks: &[[M; 6]], x: &Vector<3>, eps: f64) -> f64 where S: Arith<f64> + Log + Load<M> {
+fn compute_obj_lane3<S, M: Lane<f32>>(blocks: &[[M; 6]], x: &Vector<3>, eps: f64) -> f64
+where
+    S: Arith<f64> + Log + Load<M>,
+{
     // 2
     let mut zs = S::zero();
     let ze = S::set(eps);
@@ -156,7 +169,9 @@ fn compute_obj_lane3<S, M: Lane<f32>>(blocks: &[[M; 6]], x: &Vector<3>, eps: f64
 
 #[inline(always)]
 fn compute_obj_lane4<S, M>(blocks: &[[M; 10]], x: &Vector<4>, eps: f64) -> f64
-where S: Arith<f64> + Log + Load<M> {
+where
+    S: Arith<f64> + Log + Load<M>,
+{
     // 2
     let mut zs = S::zero();
     let ze = S::set(eps);

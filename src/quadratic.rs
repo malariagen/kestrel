@@ -1,5 +1,7 @@
 use crate::{
-    algebra::Matrix, lanevector::LaneVector, simd::{Arith, Lane, Load, LoadStore},
+    algebra::Matrix,
+    lanevector::LaneVector,
+    simd::{Arith, Lane, Load, LoadStore},
 };
 
 // h - 8*8*45 = 2880 bytes
@@ -8,7 +10,10 @@ use crate::{
 const BLOCKS: usize = 32;
 
 #[inline(always)]
-pub fn compute_gram_matrix<S, M: Lane<f64>, L: Lane<f64>>(a_mat: &LaneVector<f64, M, 9>, n: usize) -> Matrix<9> where S: Arith<f64> + Load<M> + LoadStore<L> {
+pub fn compute_gram_matrix<S, M: Lane<f64>, L: Lane<f64>>(a_mat: &LaneVector<f64, M, 9>, n: usize) -> Matrix<9>
+where
+    S: Arith<f64> + Load<M> + LoadStore<L>,
+{
     let blocks = a_mat.lanes();
     let remainder = a_mat.rem();
 
@@ -31,7 +36,10 @@ pub fn compute_gram_matrix<S, M: Lane<f64>, L: Lane<f64>>(a_mat: &LaneVector<f64
 }
 
 #[inline(always)]
-fn compute_quadratic_lane<S, M: Lane<f64>, L: Lane<f64>>(blocks: &[[M; 9]]) -> [f64; 45] where S: Arith<f64> + Load<M> + LoadStore<L> {
+fn compute_quadratic_lane<S, M: Lane<f64>, L: Lane<f64>>(blocks: &[[M; 9]]) -> [f64; 45]
+where
+    S: Arith<f64> + Load<M> + LoadStore<L>,
+{
     // Hmm, in theory we could make individual variables for each h element
     // For 32 regs this could be done in two loops...
 
@@ -64,7 +72,10 @@ fn compute_quadratic_lane<S, M: Lane<f64>, L: Lane<f64>>(blocks: &[[M; 9]]) -> [
 }
 
 #[inline(always)]
-fn tile_loop<S, M: Lane<f64>, L: Lane<f64>>(tile: &[[M; 9]], h: &mut [L; 45]) where S: Arith<f64> + Load<M> + LoadStore<L> {
+fn tile_loop<S, M: Lane<f64>, L: Lane<f64>>(tile: &[[M; 9]], h: &mut [L; 45])
+where
+    S: Arith<f64> + Load<M> + LoadStore<L>,
+{
     // Compute first 15 elements
     {
         // Row 0

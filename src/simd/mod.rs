@@ -2,9 +2,9 @@
 pub mod avx2;
 #[cfg(target_arch = "x86_64")]
 pub mod avx512;
+pub mod lane;
 #[cfg(target_arch = "aarch64")]
 pub mod neon;
-pub mod lane;
 pub mod scalar;
 pub mod simd;
 
@@ -15,7 +15,7 @@ pub mod simd;
 // Then we have a data/storage type (arrays of scalars) that can be load/store
 // And the SIMD type knows its native storage type
 
-pub trait LoadStore<L> : Load<L> + Store<L> {}
+pub trait LoadStore<L>: Load<L> + Store<L> {}
 
 impl<T, L> LoadStore<L> for T where T: Load<L> + Store<L> {}
 

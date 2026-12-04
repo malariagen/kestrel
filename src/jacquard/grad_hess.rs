@@ -1,5 +1,7 @@
 use crate::{
-    algebra::{Matrix, Vector}, lanevector::LaneVector, simd::{Arith, Lane, Load, LoadStore},
+    algebra::{Matrix, Vector},
+    lanevector::LaneVector,
+    simd::{Arith, Lane, Load, LoadStore},
 };
 
 // h - 8*8*45 = 2880 bytes
@@ -12,7 +14,10 @@ pub fn compute_jacquard_grad_hess<S, M: Lane<f32>, L: Lane<f64>>(
     p_mat: &LaneVector<f32, M, 9>,
     x: &Vector<9>,
     eps: f64,
-) -> (Vector<9>, Matrix<9>) where S: Arith<f64> + Load<M> + LoadStore<L> {
+) -> (Vector<9>, Matrix<9>)
+where
+    S: Arith<f64> + Load<M> + LoadStore<L>,
+{
     let (bg, bh) = compute_grad_hess_lane::<S, M, L>(p_mat.lanes(), x, eps);
     let (rg, rh) = compute_grad_hess_lane::<f64, f32, f64>(p_mat.rem(), x, eps);
 
@@ -43,7 +48,10 @@ fn compute_grad_hess_lane<S, M: Lane<f32>, L: Lane<f64>>(
     blocks: &[[M; 9]],
     x: &[f64; 9],
     eps: f64,
-) -> ([f64; 9], [f64; 45]) where S: Arith<f64> + Load<M> + LoadStore<L> {
+) -> ([f64; 9], [f64; 45])
+where
+    S: Arith<f64> + Load<M> + LoadStore<L>,
+{
     // Hmm, in theory we could make individual variables for each g, h element
     let mut g = [L::zero(); 9];
 
@@ -92,7 +100,9 @@ fn tile_loop<S, M: Lane<f32>, L: Lane<f64>>(
     g: &mut [L; 9],
     h: &mut [L; 45],
     scaled_column_buf: &mut [[L; 9]; BLOCKS],
-) where S: Arith<f64> + Load<M> + LoadStore<L> {
+) where
+    S: Arith<f64> + Load<M> + LoadStore<L>,
+{
     let one = S::set(1.0);
     let ze = S::set(eps);
 
