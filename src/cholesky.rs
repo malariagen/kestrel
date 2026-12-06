@@ -69,6 +69,63 @@ pub fn modify_gmw_n<const N: usize>(n: usize, a: &Matrix<N>, l: &mut Matrix<N>, 
 // In theory, one can use complete pivoting to handle the case when a is PSD,
 // which will give some zero d values.
 // For symmetric indefinite matrices, one can use an LBL^T factorization instead
+struct Cholesky<const N: usize> {
+    l: Matrix<N>,
+    d: Vector<N>,
+}
+
+impl<const N: usize> Cholesky<N> {
+    fn new(n: usize, a: &Matrix<N>) -> Self {
+        // This removes the bounds checks in the assembly
+        assert!(n <= N);
+
+        let mut l = [[0.0; N]; N];
+        let mut d = [0.0; N];
+
+        let mut t = [0.0f64; N];
+
+        for j in 0..n {
+            l[j][j] = 1.0;
+
+            let mut s_jj = 0.0;
+            for s in 0..j {
+                t[s] = d[s] * l[j][s];
+                s_jj = t[s].mul_add(l[j][s], s_jj);
+            }
+
+            let c_jj = a[j][j] - s_jj;
+            let d_j = c_jj;
+
+            for i in (j + 1)..n {
+                let mut s_ij = 0.0;
+                for s in 0..j {
+                    s_ij = t[s].mul_add(l[i][s], s_ij);
+                }
+                let c_ij = a[i][j] - s_ij;
+
+                l[i][j] = c_ij / d_j;
+            }
+
+            d[j] = d_j;
+        }
+
+        Cholesky { l, d }
+    }
+
+    fn solve(&self, n: usize, b: &mut Vector<N>) {
+        assert!(n <= N);
+
+        forward_substitution(n, &self.l, b);
+
+        // Diagonal scaling
+        for i in 0..n {
+            b[i] /= self.d[i];
+        }
+
+        backward_substitution(n, &self.l, b);
+    }
+}
+
 pub fn unmodified_n<const N: usize>(n: usize, a: &Matrix<N>, l: &mut Matrix<N>, d: &mut Vector<N>) {
     // This removes the bounds checks in the assembly
     assert!(n <= N);
@@ -136,5 +193,26 @@ pub fn backward_substitution<const N: usize>(n: usize, l: &Matrix<N>, b: &mut Ve
         }
         // Normally we also divide by l[i][i], but here we know that is 1
         b[i] -= s;
+    }
+}
+
+struct PivotingCholesky<const N: usize> {
+    p: [usize; N],
+    l: Matrix<N>,
+    d: Vector<N>,
+}
+
+impl<const N: usize> PivotingCholesky<N> {
+    fn new(n: usize, a: &Matrix<N>) -> Self {
+
+        let eta = 0.0;
+        for i in 0..n {
+            for j in i..n {
+                eta = a[i][j].abs().max(eta);
+            }
+        }
+
+        let tol = (n as f64) * (f64::EPSILON / 2.0) * eta;
+
     }
 }
