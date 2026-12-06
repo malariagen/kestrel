@@ -9,6 +9,11 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
+cb_palette = {
+    "Kestrel": "#56B4E9",
+    "NgsRelate": "#009E73"
+}
+
 def parse_kestrel_runtime(path):
 
     times = []
@@ -66,7 +71,7 @@ def process_reps(base_dir, same_group_pairs):
         # Remove self-analysis since ngsrelate doesn't do that
         kes_gt = kes_gt[kes_gt['sample1'] != kes_gt['sample2']]
 
-        kes_gt = kes_gt.assign(repetition=rep_dir.name, tool='kestrel')
+        kes_gt = kes_gt.assign(repetition=rep_dir.name, tool='Kestrel')
         gt_dfs.append(kes_gt)
 
         depth_dirs = sorted([path for path in rep_dir.iterdir() if path.is_dir()])
@@ -87,8 +92,8 @@ def process_reps(base_dir, same_group_pairs):
             # Overwrite the ngsrelate names with the kestrel ones, since those match the VCF
             ngs_df[["sample1", "sample2"]] = kes_df[["sample1", "sample2"]].to_numpy()
 
-            ngs_sub = ngs_df[cols].assign(tool="ngsrelate")
-            kes_sub = kes_df[cols].assign(tool="kestrel")
+            ngs_sub = ngs_df[cols].assign(tool="NgsRelate")
+            kes_sub = kes_df[cols].assign(tool="Kestrel")
 
             combined = pd.concat([ngs_sub, kes_sub], ignore_index=True).assign(repetition=rep_dir.name, depth=depth)
             gl_dfs.append(combined)
@@ -99,14 +104,14 @@ def process_reps(base_dir, same_group_pairs):
             records.append({
                 "repetition": rep_dir.name,
                 "depth": depth,
-                "tool": "kestrel",
+                "tool": "Kestrel",
                 "time": kes_time
             })
 
             records.append({
                 "repetition": rep_dir.name,
                 "depth": depth,
-                "tool": "ngsrelate",
+                "tool": "NgsRelate",
                 "time": ngs_time
             })
 
@@ -183,14 +188,14 @@ def plot_pairwise_concordance(gl_df, dir):
         #for thresh in [0.125, 0.25]:
         #    ax.axhline(thresh, ls=":", color="#BBBBBB", lw=0.8, zorder=0)
         #    ax.axvline(thresh, ls=":", color="#BBBBBB", lw=0.8, zorder=0)
-        ax.scatter(sub["ngsrelate"], sub["kestrel"], alpha=0.45, s=16, color="#0072B2", edgecolors="none")
+        ax.scatter(sub["NgsRelate"], sub["Kestrel"], alpha=0.45, s=16, color="#0072B2", edgecolors="none")
         ax.set_title(f"{d}x")
-        ax.set_xlabel("NgsRelate kinship")
+        ax.set_xlabel("NgsRelate Kinship")
         ax.set_xlim(-0.02, 0.55)
         ax.set_ylim(-0.02, 0.55)
 
-    axes[0].set_ylabel("Kestrel kinship")
-    fig.suptitle("Pairwise Kinship Concordance Across Coverage Depths", y=1.02)
+    axes[0].set_ylabel("Kestrel Kinship")
+    fig.suptitle("Pairwise Kinship Concordance Across Sequencing Depths", y=1.02)
     plt.tight_layout()
     plt.savefig(f"{dir}/concordance_by_depth.png", dpi=300, bbox_inches="tight")
 
@@ -229,6 +234,54 @@ def print_kinship_err(gt_df, gl_df, min_kin):
 
     print(error_table.round(4))
 
+def plot_iterations_violin(df, rep_dir):
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    sns.violinplot(
+        data=df,
+        x="depth_str",
+        y="iterations",
+        hue="tool",
+        split=True,
+        inner=None,
+        gap=0.2,
+        log_scale=True,
+        cut=0,
+        density_norm="count",
+        palette=cb_palette,
+        ax=ax,
+    )
+
+    ax.set_ylim(1, 22000)
+
+    ax.axhline(100, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
+    ax.text(
+        x=df["depth_str"].nunique() - 0.52,
+        y=110,
+        s="Kestrel Limit",
+        color="#B22222",
+        fontsize=9,
+        ha="right",
+    )
+
+    ax.axhline(10003, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
+    ax.text(
+        x=df["depth_str"].nunique() - 0.52,
+        y=11500,
+        s="NgsRelate Limit",
+        color="#B22222",
+        fontsize=9,
+        ha="right",
+    )
+
+    ax.set_xlabel("Sequencing Depth")
+    ax.set_ylabel("Iterations")
+    ax.set_title("Iterations to Convergence by Depth")
+    ax.legend(title="Tool")
+
+    plt.tight_layout()
+    plt.savefig(f"{rep_dir}/iterations_violin.png", dpi=300)
+
 
 if __name__ == '__main__':
 
@@ -256,12 +309,10 @@ if __name__ == '__main__':
     #print_kinship_err(gt_df, df, 0.2)
     plot_pairwise_concordance(df, args.dir)
 
-    cb_palette = {
-        "kestrel": "#56B4E9",    # High-contrast Blue
-        "ngsrelate": "#009E73"   # High-contrast Vermilion
-    }
-
     sns.set_theme(style="ticks")
+
+    plot_iterations_violin(df, args.dir)
+
     fig, ax = plt.subplots(figsize=(10, 5))
 
     sns.boxplot(
@@ -280,7 +331,7 @@ if __name__ == '__main__':
 
     ax.set_xlabel("Sequencing Depth")
     ax.set_ylabel("Estimated Kinship")
-    ax.set_title("Kinship Estimates by Depth: ngsRelate vs. Kestrel")
+    ax.set_title("Kinship Estimates by Depth")
     ax.legend(title="Tool", frameon=True)
 
     plt.tight_layout()
@@ -317,7 +368,7 @@ if __name__ == '__main__':
     ax.text(
         x=df["depth_str"].nunique() - 0.52,
         y=120,
-        s="Kestrel Cap",
+        s="Kestrel Limit",
         color="#B22222",
         fontsize=9,
         ha="right",
@@ -327,7 +378,7 @@ if __name__ == '__main__':
     ax.text(
         x=df["depth_str"].nunique() - 0.52,
         y=11500,
-        s="NgsRelate cap",
+        s="NgsRelate Limit",
         color="#B22222",
         fontsize=9,
         ha="right",
@@ -339,64 +390,13 @@ if __name__ == '__main__':
         handle.set_alpha(1.0)
 
     ax.set_xlabel("Sequencing Depth")
-    ax.set_ylabel("Iterations (log scale)")
-    ax.set_title("Convergence Speed by Depth: ngsRelate vs. Kestrel")
-
-    plt.tight_layout()
-    plt.savefig(f"{args.dir}/iterations_real.png", dpi=300)
-
-    print(summary_by_tool)
-
-    fig, ax = plt.subplots(figsize=(9, 5))
-# Set log scale BEFORE calling violinplot so the density curve is computed in log space
-    ax.set_yscale("log")
-
-    sns.violinplot(
-        data=df,
-        x="depth_str",
-        y="iterations",
-        hue="tool",
-        split=True,
-        inner=None,
-        gap=0.1,
-        cut=0,                  # clamps violins at exact min/max (won't bleed past 10,003)
-        density_norm="width",   # keeps violin widths comparable across depths
-        palette=cb_palette,
-        ax=ax,
-    )
-
-# Format y-axis ticks as readable integers (1, 10, 100, 1,000, 10,000)
-    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _: f"{int(y):,}"))
-    ax.set_ylim(1, 22000)
-
-    ax.axhline(100, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
-    ax.text(
-        x=df["depth_str"].nunique() - 0.52,
-        y=120,
-        s="Kestrel Cap",
-        color="#B22222",
-        fontsize=9,
-        ha="right",
-    )
-
-    ax.axhline(10003, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
-    ax.text(
-        x=df["depth_str"].nunique() - 0.52,
-        y=11500,
-        s="NgsRelate Cap",
-        color="#B22222",
-        fontsize=9,
-        ha="right",
-    )
-
-    ax.set_xlabel("Sequencing Depth")
     ax.set_ylabel("Iterations")
     ax.set_title("Iterations to Convergence by Depth")
-    #ax.legend(title="Tool", frameon=True, loc="upper left")
-    ax.legend(title="Tool")
 
     plt.tight_layout()
-    plt.savefig(f"{args.dir}/iterations_violin.png", dpi=300)
+    plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
+
+    print(summary_by_tool)
 
     # split
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
@@ -445,7 +445,7 @@ if __name__ == '__main__':
     traj_df["pair_id"] = traj_df["sample1"] + "_" + traj_df["sample2"]
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
-    for ax, tool in zip(axes, ["kestrel", "ngsrelate"]):
+    for ax, tool in zip(axes, ["Kestrel", "NgsRelate"]):
         sub = traj_df[traj_df["tool"] == tool]
         sns.lineplot(
             data=sub,
@@ -460,9 +460,7 @@ if __name__ == '__main__':
             markersize=4,
             ax=ax,
         )
-        #for thresh in [0.125, 0.25]:
-        #    ax.axhline(thresh, ls="--", color="#666666", lw=0.9)
-        ax.set_title(f"{tool} Pair Trajectories Across Depth")
+        ax.set_title(f"{tool} Pair Trajectories Across Sequencing Depths")
         ax.set_xlabel("Sequencing Depth")
         ax.set_ylabel("Estimated Kinship")
 

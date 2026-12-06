@@ -203,9 +203,9 @@ def plot_kinship(df):
             #alpha=0.8,
         )
 
-    g.set_axis_labels("Read Depth", "Kinship")
+    g.set_axis_labels("Sequencing Depth", "Kinship")
     g.set_titles(col_template="{col_name}")
-    g.fig.suptitle("Kinship Coefficient Distributions Across Read Depths", y=1.03, fontsize=16, fontweight="bold")
+    g.fig.suptitle("Kinship Distributions Across Sequencing Depths", y=1.03, fontsize=16, fontweight="bold")
 
     plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
     plt.savefig(f"{args.dir}/kinship_distribution.pdf", bbox_inches="tight")
@@ -242,9 +242,9 @@ def plot_kinship_error(df):
         if ax.collections:
             ax.collections[0].set_zorder(5)
 
-    g.set_axis_labels("Read Depth", "Absolute Kinship Error")
+    g.set_axis_labels("Sequencing Depth", "Kinship Absolute Error")
     g.set_titles(col_template="{col_name}")
-    g.fig.suptitle("Kinship Coefficient Error Across Read Depths (Mean ± 95% CI)", y=1.03, fontsize=16, fontweight="bold")
+    g.fig.suptitle("Kinship Error Across Sequencing Depths (Mean ± 95% CI)", y=1.03, fontsize=16, fontweight="bold")
 
     plt.savefig(f"{args.dir}/kinship_error.png", dpi=300, bbox_inches="tight")
     plt.savefig(f"{args.dir}/kinship_error.pdf", bbox_inches="tight")
