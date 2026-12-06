@@ -1,6 +1,5 @@
 import argparse
 from itertools import combinations
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
@@ -8,6 +7,8 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+import util
 
 cb_palette = {
     "Kestrel": "#56B4E9",
@@ -59,8 +60,7 @@ def load_same_group_pairs(tsv_path):
 
 def process_reps(base_dir, same_group_pairs):
     records = []
-    base_path = Path(base_dir)
-    rep_dirs = sorted([path for path in base_path.iterdir() if path.is_dir()])
+    rep_dirs = util.list_dirs(base_dir)
 
     gt_dfs = []
     gl_dfs = []
@@ -74,7 +74,7 @@ def process_reps(base_dir, same_group_pairs):
         kes_gt = kes_gt.assign(repetition=rep_dir.name, tool='Kestrel')
         gt_dfs.append(kes_gt)
 
-        depth_dirs = sorted([path for path in rep_dir.iterdir() if path.is_dir()])
+        depth_dirs = util.list_dirs(rep_dir)
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+import util
 from util import ResourceTracker
 
 def simulate(rep_dir, seed_seq, depths, error_rate):
@@ -47,9 +48,7 @@ if __name__ == '__main__':
     # https://numpy.org/doc/stable/reference/random/parallel.html#seedsequence-spawning
     seed_seq = np.random.SeedSequence([context_seed, args.seed])
 
-    base_dir = Path(args.dir)
-
-    rep_dirs = sorted([path for path in base_dir.iterdir() if path.is_dir()])
+    rep_dirs = util.list_dirs(args.dir)
 
     num_reps = len(rep_dirs)
 

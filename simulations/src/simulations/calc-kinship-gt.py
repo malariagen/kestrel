@@ -3,10 +3,10 @@ import gzip
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import numpy as np
 
+import util
 from util import ResourceTracker
 
 def calculate(rep_dir, seed_seq, threads):
@@ -40,9 +40,7 @@ if __name__ == '__main__':
     # https://numpy.org/doc/stable/reference/random/parallel.html#seedsequence-spawning
     seed_seq = np.random.SeedSequence(args.seed)
 
-    base_dir = Path(args.dir)
-
-    rep_dirs = sorted([path for path in base_dir.iterdir() if path.is_dir()])
+    rep_dirs = util.list_dirs(args.dir)
 
     with ResourceTracker():
         for (rep_dir, seq) in zip(rep_dirs, seed_seq.spawn(len(rep_dirs))):

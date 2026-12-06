@@ -6,6 +6,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import pandas as pd
 
+import util
+
 irels = ["ifs", "ihs", "ifc", "iur"]
 orels = ["ofs", "ohs", "ofc", "our"]
 rels = irels + orels
@@ -75,13 +77,12 @@ def parse_kestrel(infile):
 
 def process_reps(base_dir):
     records = []
-    base_path = Path(base_dir)
-    rep_dirs = [path for path in base_path.iterdir() if path.is_dir()]
+    rep_dirs = util.list_dirs(base_dir)
 
     for rep_dir in rep_dirs:
         true_jac, true_kin = parse_true(rep_dir)
 
-        depth_dirs = [path for path in rep_dir.iterdir() if path.is_dir()]
+        depth_dirs = util.list_dirs(rep_dir)
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 

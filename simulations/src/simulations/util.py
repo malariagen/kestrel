@@ -1,5 +1,9 @@
 import resource
 import time
+from pathlib import Path
+
+def list_dirs(base_path):
+    return sorted([path for path in Path(base_path).iterdir() if path.is_dir() and not path.name.startswith(".")])
 
 class ResourceTracker:
     def __enter__(self):
