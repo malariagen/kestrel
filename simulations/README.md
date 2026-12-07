@@ -60,11 +60,11 @@ A very helpful explanation of the gnomAD release can be found [here](https://gno
 Download the [sample metadata](https://storage.googleapis.com/gcp-public-data--gnomad/release/3.1.2/vcf/genomes/gnomad.genomes.v3.1.2.hgdp_1kg_subset_sample_meta.tsv.bgz) and [chromosome 1 VCF](https://storage.googleapis.com/gcp-public-data--gnomad/release/3.1.2/vcf/genomes/gnomad.genomes.v3.1.2.hgdp_tgp.chr1.vcf.bgz) (warning, 250 GB). The columns in the sample metadata and INFO fields in the VCF are documented [here](https://gnomad.broadinstitute.org/help/hgdp-1kg-annotations).
 
 ```
-python hq-samples.py gnomad.genomes.v3.1.2.hgdp_1kg_subset_sample_meta.tsv.bgz high_quality_samples.txt
-./filter-gnomad.sh gnomad.genomes.v3.1.2.hgdp_tgp.chr1.vcf.bgz high_quality_samples.txt chr1.filtered.vcf.bgz
+python hq-samples.py gnomad.genomes.v3.1.2.hgdp_1kg_subset_sample_meta.tsv.bgz
+./filter-gnomad.sh gnomad.genomes.v3.1.2.hgdp_tgp.chr1.vcf.bgz chr1.filtered.vcf.bgz
 mkdir -p gnomAD-100k/0
 python subsample-vcf.py chr1.filtered.vcf.gz gnomAD-100k/0/GT.vcf.gz 100000 -d 1000
 python simulate-gl.py gnomAD-100k --depths=1,5,10,20,30
-python calc-kinship-gl.py gnomAD-100k -k 1838 -t 1838
+python calc-kinship-gl.py gnomAD-100k -k 1838 -t 4097
 python analyze-real.py gnomAD-100k gnomad_related_pairs.csv
 ```
