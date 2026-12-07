@@ -15,17 +15,17 @@ cd src/simulations
 ### AnoGam
 
 ```
-python simulate-gt.py 49364325 1.3e-8 3.5e-9 2L AnoGam-10k --ne 10000 -r 50
-python simulate-gt.py 61545105 1.3e-8 3.5e-9 2R AnoGam-10k --ne 10000 -r 50
-python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L AnoGam-10k --ne 10000 -r 50
-python simulate-gt.py 53200684 1.6e-8 3.5e-9 3R AnoGam-10k --ne 10000 -r 50
+python simulate-gt.py 49364325 1.3e-8 3.5e-9 2L AnoGam --ne 10000 -r 50
+python simulate-gt.py 61545105 1.3e-8 3.5e-9 2R AnoGam --ne 10000 -r 50
+python simulate-gt.py 41963435 1.3e-8 3.5e-9 3L AnoGam --ne 10000 -r 50
+python simulate-gt.py 53200684 1.6e-8 3.5e-9 3R AnoGam --ne 10000 -r 50
 
-ls -d AnoGam-10k/* | xargs -P 0 -I % bcftools concat -Oz -o %/AnoGam.vcf.gz %/2L.vcf.gz %/2R.vcf.gz %/3L.vcf.gz %/3R.vcf.gz
-ls -d AnoGam-10k/* | xargs -P 0 -I % python subsample-vcf.py %/AnoGam.vcf.gz %/GT.vcf.gz 100000 -d 1000
+ls -d AnoGam/* | xargs -P 0 -I % bcftools concat -Oz -o %/AnoGam.vcf.gz %/2L.vcf.gz %/2R.vcf.gz %/3L.vcf.gz %/3R.vcf.gz
+ls -d AnoGam/* | xargs -P 0 -I % python subsample-vcf.py %/AnoGam.vcf.gz %/GT.vcf.gz 100000 -d 1000
 
-python simulate-gl.py AnoGam-10k --depths=1,5,10,20,30
-python calc-kinship-gl.py AnoGam-10k -k 16 -t 516
-python analyze-sim.py AnoGam-10k
+python simulate-gl.py AnoGam --depths=1,5,10,20,30
+python calc-kinship-gl.py AnoGam -k 16 -t 516
+python analyze-sim.py AnoGam 
 ```
 
 ### HomSap
@@ -50,7 +50,7 @@ mkdir -p GAARD-100k/0
 python subsample-vcf.py GAARD.vcf.gz GAARD-100k/0/GT.vcf.gz 100000 -d 1000
 python simulate-gl.py GAARD-100k --depths=1,5,10,20,30
 python calc-kinship-gl.py GAARD-100k -k 238 -t 238
-python analyze-real.py GAARD-100k
+python analyze-real.py GAARD-100k gaard_related_pairs.csv
 ```
 
 ### HomSap
@@ -66,5 +66,5 @@ mkdir -p gnomAD-100k/0
 python subsample-vcf.py chr1.filtered.vcf.gz gnomAD-100k/0/GT.vcf.gz 100000 -d 1000
 python simulate-gl.py gnomAD-100k --depths=1,5,10,20,30
 python calc-kinship-gl.py gnomAD-100k -k 1838 -t 1838
-python analyze-real.py gnomAD-100k
+python analyze-real.py gnomAD-100k gnomad_related_pairs.csv
 ```

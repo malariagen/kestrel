@@ -1,5 +1,4 @@
 import argparse
-from itertools import combinations
 
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
@@ -47,33 +46,13 @@ def parse_ngsrelate_runtime(path):
                 t2 = float(words[9])
                 return t1 - t2
 
-def load_same_group_pairs(tsv_path):
-    group_col = "sib.group.id"
-    meta = pd.read_csv(tsv_path, sep="\t")
-    pairs = []
-    for gid, grp in meta.groupby(group_col):
-        samples = grp["sample.name"].dropna().unique()
-        for s1, s2 in combinations(samples, 2):
-            pairs.append((s1, s2, gid))
-            pairs.append((s2, s1, gid))
-    return pd.DataFrame(pairs, columns=["sample1", "sample2", group_col])
-
 def process_reps(base_dir, same_group_pairs):
-    records = []
     rep_dirs = util.list_dirs(base_dir)
 
-    gt_dfs = []
     gl_dfs = []
     records = []
 
     for rep_dir in rep_dirs:
-        kes_gt = pd.read_csv(f"{rep_dir}/kestrel.tsv", sep='\t')
-        # Remove self-analysis since ngsrelate doesn't do that
-        kes_gt = kes_gt[kes_gt['sample1'] != kes_gt['sample2']]
-
-        kes_gt = kes_gt.assign(repetition=rep_dir.name, tool='Kestrel')
-        gt_dfs.append(kes_gt)
-
         depth_dirs = util.list_dirs(rep_dir)
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
@@ -115,10 +94,17 @@ def process_reps(base_dir, same_group_pairs):
                 "time": ngs_time
             })
 
-    gt_df = pd.concat(gt_dfs, ignore_index=True).merge(same_group_pairs, on=["sample1", "sample2"], how="inner")
-    gl_df = pd.concat(gl_dfs, ignore_index=True).merge(same_group_pairs, on=["sample1", "sample2"], how="inner")
+    combined_df = pd.concat(gl_dfs, ignore_index=True)
 
-    return gt_df, gl_df, pd.DataFrame(records)
+    # sort the keys so they are in alphabetical order
+    for df_ in (combined_df, same_group_pairs):
+        s1 = df_[["sample1", "sample2"]].min(axis=1)
+        s2 = df_[["sample1", "sample2"]].max(axis=1)
+        df_["sample1"], df_["sample2"] = s1, s2
+
+    gl_df = combined_df.merge(same_group_pairs, on=["sample1", "sample2"], how="inner")
+
+    return gl_df, pd.DataFrame(records)
 
 def plot_kinship_graph(gt_df, min_kin):
 
@@ -287,36 +273,32 @@ if __name__ == '__main__':
 
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
+    p.add_argument("pairs", type=str, help="CSV of related pairs")
     args = p.parse_args()
 
-    pairs = load_same_group_pairs("./sib_group_table.tsv")
+    pairs = pd.read_csv(args.pairs)
 
-    gt_df, df, df_time = process_reps(args.dir, pairs)
+    gl_df, df_time = process_reps(args.dir, pairs)
 
-    df = df.sort_values(by="depth")
-    df["depth_str"] = df["depth"].astype(str) + "x"
+    gl_df = gl_df.sort_values(by="depth")
+    gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
 
-    time_summary = (
-        df_time.groupby(["tool"], observed=True)["time"]
-        #df_time.groupby(["depth", "tool"], observed=True)["time"]
-        .agg(["min", "mean", "median", "max"])
-        .reset_index()
-    )
-
-    print(time_summary)
-
-    #plot_kinship_graph(gt_df, 0.2)
-    #print_kinship_err(gt_df, df, 0.2)
-    plot_pairwise_concordance(df, args.dir)
+    print(df_time)
 
     sns.set_theme(style="ticks")
 
-    plot_iterations_violin(df, args.dir)
+    #plot_kinship_graph(gt_df, 0.2)
+    #print_kinship_err(gt_df, df, 0.2)
+    plot_pairwise_concordance(gl_df, args.dir)
+
+    sns.set_theme(style="ticks")
+
+    plot_iterations_violin(gl_df, args.dir)
 
     fig, ax = plt.subplots(figsize=(10, 5))
 
     sns.boxplot(
-        data=df,
+        data=gl_df,
         x="depth_str",
         y="kinship",
         hue="tool",
@@ -337,17 +319,10 @@ if __name__ == '__main__':
     plt.tight_layout()
     plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
 
-    summary_by_tool = (
-        #df.groupby(["depth", "tool"], observed=True)["iterations"]
-        df.groupby(["tool"], observed=True)["iterations"]
-        .agg(["min", "mean", "median", "max"])
-        .reset_index()
-    )
-
     fig, ax = plt.subplots(figsize=(9, 5))
 
     sns.stripplot(
-        data=df,
+        data=gl_df,
         x="depth_str",
         y="iterations",
         hue="tool",
@@ -366,7 +341,7 @@ if __name__ == '__main__':
 
     ax.axhline(100, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
     ax.text(
-        x=df["depth_str"].nunique() - 0.52,
+        x=gl_df["depth_str"].nunique() - 0.52,
         y=120,
         s="Kestrel Limit",
         color="#B22222",
@@ -376,7 +351,7 @@ if __name__ == '__main__':
 
     ax.axhline(10003, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
     ax.text(
-        x=df["depth_str"].nunique() - 0.52,
+        x=gl_df["depth_str"].nunique() - 0.52,
         y=11500,
         s="NgsRelate Limit",
         color="#B22222",
@@ -396,6 +371,13 @@ if __name__ == '__main__':
     plt.tight_layout()
     plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
 
+    summary_by_tool = (
+        #df.groupby(["depth", "tool"], observed=True)["iterations"]
+        gl_df.groupby(["tool"], observed=True)["iterations"]
+        .agg(["min", "mean", "median", "max"])
+        .reset_index()
+    )
+
     print(summary_by_tool)
 
     # split
@@ -403,7 +385,7 @@ if __name__ == '__main__':
 
 # Left: Unrelated background (< 0.05) — checks low-depth false-positive inflation
     sns.boxplot(
-        data=df[df["kinship"] < 0.05],
+        data=gl_df[gl_df["kinship"] < 0.05],
         x="depth_str",
         y="kinship",
         hue="tool",
@@ -417,7 +399,7 @@ if __name__ == '__main__':
 
 # Right: Putative relatives (>= 0.05) — mirrored KDEs across depth
     sns.violinplot(
-        data=df[df["kinship"] >= 0.05],
+        data=gl_df[gl_df["kinship"] >= 0.05],
         x="depth_str",
         y="kinship",
         hue="tool",
@@ -438,11 +420,15 @@ if __name__ == '__main__':
     plt.savefig(f"{args.dir}/kinship_distributions_split.png", dpi=300, bbox_inches="tight")
 
     # depth
-    rep0 = sorted(df["repetition"].unique())[0]
-    rel_pairs = gt_df[(gt_df["repetition"] == rep0) & (gt_df["kinship"] >= 0.1)][["sample1", "sample2"]]
-
-    traj_df = df[df["repetition"] == rep0].merge(rel_pairs, on=["sample1", "sample2"])
+    rep0 = sorted(gl_df["repetition"].unique())[0]
+    traj_df = gl_df[gl_df["repetition"] == rep0].copy()
     traj_df["pair_id"] = traj_df["sample1"] + "_" + traj_df["sample2"]
+
+    unique_pairs = traj_df["pair_id"].drop_duplicates()
+    sampled_pairs = unique_pairs.sample(
+        n=min(50, len(unique_pairs)), random_state=42
+    )
+    traj_df = traj_df[traj_df["pair_id"].isin(sampled_pairs)]
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
     for ax, tool in zip(axes, ["Kestrel", "NgsRelate"]):
@@ -454,7 +440,7 @@ if __name__ == '__main__':
             units="pair_id",
             estimator=None,
             color=cb_palette[tool],
-            alpha=0.45,
+            alpha=0.6,
             lw=1.3,
             marker="o",
             markersize=4,
