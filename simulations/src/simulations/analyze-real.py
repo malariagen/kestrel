@@ -276,7 +276,7 @@ if __name__ == '__main__':
     p.add_argument("pairs", type=str, help="CSV of related pairs")
     args = p.parse_args()
 
-    pairs = pd.read_csv(args.pairs)
+    pairs = pd.read_csv(args.pairs)[["sample1", "sample2"]]
 
     gl_df, df_time = process_reps(args.dir, pairs)
 
