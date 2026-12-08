@@ -104,7 +104,7 @@ def simulate(rep, seed, out_dir, contig, ne, recomb, mu):
 
     assert len(individuals) == len(individual_names)
 
-    with bgzf.open(f"{rep_name}/{contig}.vcf.gz", "wt") as vcf:
+    with bgzf.open(f"{rep_name}/{contig}.vcf.bgz", "wt") as vcf:
         # Occasionally a variant will be at position 0, which is incompatible with VCF spec (which uses 1-based indexing)
         # Hence the need to increment
         ts_mut.write_vcf(vcf, contig_id=contig, individuals=individuals, individual_names=individual_names, position_transform=lambda x: np.array(x) + 1)

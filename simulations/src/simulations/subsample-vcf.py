@@ -78,7 +78,7 @@ def subsample_vcf(input_path: str, out_dir: str, n_sites: int, rep: int, seed):
     index = 0
     with (
         gzip.open(input_path, "rb") as infile,
-        bgzf.open(rep_name + "/GT.vcf.gz", "wb") as ofile
+        bgzf.open(rep_name + "/GT.vcf.bgz", "wb") as ofile
     ):
         for line in infile:
             if line.startswith(b"#"):

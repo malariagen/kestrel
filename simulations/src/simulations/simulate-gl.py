@@ -23,7 +23,7 @@ def simulate(rep_dir, seed_seq, depths, error_rate):
         seed = rng.integers(low=1, high=2**31)
 
         # angsd also segfaults if the file contains sites with empty ALT, so remove them
-        vcfgl = ["vcfgl", "-i", f"{rep_dir}/GT.vcf.gz", "--source", "1", "-o", f"{dir_name}/GL", "-O", "z", "-d", str(depth), "--seed", str(seed), "-e", str(error_rate), "-doUnobserved", "0", "--rm-invar-sites", "4", "--rm-empty-sites", "1"]
+        vcfgl = ["vcfgl", "-i", f"{rep_dir}/GT.vcf.bgz", "--source", "1", "-o", f"{dir_name}/GL", "-O", "z", "-d", str(depth), "--seed", str(seed), "-e", str(error_rate), "-doUnobserved", "0", "--rm-invar-sites", "4", "--rm-empty-sites", "1"]
         print(" ".join(vcfgl))
         subprocess.run(vcfgl, check=True, text=True, capture_output=True)
 
@@ -64,9 +64,4 @@ if __name__ == '__main__':
 # Q30 phred score is very accurate (standard), maybe Q20 to have some error (0.01)
 # in theory we could also sample the errors from a beta distribution centered at the error above with some variance (?)
 # (-eq 2 --bv 0.001)
-
-# angsd -vcf-gl AnoGam-2L-GL.vcf.gz -domajorminor 1 -domaf 1 -doGlf 3 -out sim
-# zcat sim.mafs.gz | cut -f5 | sed 1d > freqs.txt
-# then only keep the first 16 samples and calculate pair-wise for that
-# ngsRelate -g sim.glf.gz -n 516 -f freqs.txt -O newres -l 0.0
 
