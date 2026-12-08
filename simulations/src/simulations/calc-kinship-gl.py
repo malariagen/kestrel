@@ -53,7 +53,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
         # https://popgen.dk/angsd/index.php/Allele_Frequencies
         # https://popgen.dk/angsd/index.php/Major_Minor
         # https://popgen.dk/angsd/index.php/Genotype_Likelihoods
-        angsd = ["angsd", "-vcf-gl", f"{depth_dir}/GL.vcf.bgz", "-P", f"{threads}", "-nInd", f"{samples_total}", "-doMajorMinor", "1", "-doMaf", "1", "-doGlf", "3", "-out", f"{depth_dir}/GL-angsd"]
+        angsd = ["angsd", "-vcf-gl", f"{depth_dir}/GL.vcf.gz", "-P", f"{threads}", "-nInd", f"{samples_total}", "-doMajorMinor", "1", "-doMaf", "1", "-doGlf", "3", "-out", f"{depth_dir}/GL-angsd"]
         print(" ".join(angsd))
         subprocess.run(angsd, check=True, text=True, capture_output=True)
 
@@ -66,7 +66,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
         with open(f"{depth_dir}/ngsrelate.out", "w") as f:
             subprocess.run(ngsrelate, check=True, text=True, stdout=f, stderr=f)
 
-        kestrel = ["kestrel", "-s", f"{samples_keep}", "-m", "0.01", "-t", f"{threads}", "-f", "GL", f"{depth_dir}/GL.vcf.bgz", f"{depth_dir}/kestrel.tsv"]
+        kestrel = ["kestrel", "-s", f"{samples_keep}", "-m", "0.01", "-t", f"{threads}", "-f", "GL", f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
         print(" ".join(kestrel))
         with open(f"{depth_dir}/kestrel.out", "w") as f:
             subprocess.run(kestrel, check=True, text=True, stdout=f, stderr=f)
