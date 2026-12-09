@@ -112,6 +112,153 @@ fn check_convergence<const N: usize>(x: &Vector<N>, g: &Vector<N>, tol: f64) -> 
 }
 
 // Minimize 1/2 y^T Q y + c^T y, subject to y >= 0 and sum(y) = 1
+// However, there is a problem: Q could be very poorly scaled.
+// We want to let y = Az, where A is an invertible linear transformation
+// That fixes the scaling.
+// so we replace it with Q = PSASP^T = (PS)A(PS)^T
+// Minimize 1/2 y^T PS A SP^T y + c^T y, subject to y >= 0 and sum(y) = 1
+// Minimize 1/2 (SP^T y)^T A (SP^T y) + c^T y, subject to y >= 0 and sum(y) = 1
+
+// Minimize 1/2 (y - x)^T H (y - x) + g^T (y - x), subject to y >= 0 and sum(y) = 1
+// Let d = y - x. Then sum(y) = sum(x + d) = 1 + sum(d), and x + d >= 0
+// Equivalently, we thus get:
+// Minimize 1/2 d^T H d + g^T d, subject to d >= -x and sum(d) = 0
+pub fn solve_qp_search_direction<const N: usize>(
+    hess: &Matrix<N>,
+    grad: &Vector<N>,
+    x: &Vector<N>,
+    tune: &Tuneables,
+) -> (Vector<N>, u64) {
+    // Initialize working set
+    let mut working_set = [false; N];
+    for row in 0..N {
+        // If x is pinned to a boundary, we guess that it is still pinned
+        if x[row] == 0.0 {
+            working_set[row] = true;
+        }
+    }
+
+    // This is a feasible starting point
+    let mut d = [0.0; N];
+
+    let mut iter = 0;
+
+    while iter < tune.qp_max_iter.into() {
+        d = sum_to_one(&d);
+
+        let mut free_indices = [0; N];
+        let mut free_count = 0;
+        for i in 0..N {
+            if !working_set[i] {
+                free_indices[free_count] = i;
+                free_count += 1;
+            }
+        }
+
+        // Should Never Happen(TM)
+        assert!(free_count != 0);
+        // Removes some bounds checks
+        assert!(free_count <= N);
+
+        let mut y_free = [0.0; N];
+        let mut c_free = [0.0; N];
+        let mut q_mat_free = [[0.0; N]; N];
+        for i in 0..free_count {
+            let free_i = free_indices[i];
+            y_free[i] = d[free_i];
+            c_free[i] = grad[free_i];
+            for j in 0..free_count {
+                let free_j = free_indices[j];
+                q_mat_free[i][j] = hess[free_i][free_j];
+            }
+        }
+
+        // g_f = c_f + Q_f y_f
+        let mut g_free = add_n(free_count, &c_free, &mul_n(free_count, &q_mat_free, &y_free));
+
+        let mut sub_l = [[0.0; N]; N];
+        let mut sub_d = [0.0; N];
+
+        cholesky::unmodified_n(free_count, &q_mat_free, &mut sub_l, &mut sub_d);
+
+        // We now want to solve L D L^T q = g
+        cholesky::solve_ldl_mut_n(free_count, &sub_l, &sub_d, &mut g_free);
+
+        let mut ones_free = [0.0; N];
+        for i in 0..free_count {
+            ones_free[i] = 1.0;
+        }
+
+        cholesky::solve_ldl_mut_n(free_count, &sub_l, &sub_d, &mut ones_free);
+
+        let lambda = sum_n(free_count, &g_free) / sum_n(free_count, &ones_free);
+
+        // g_free = lambda * ones - g_free
+        // TODO check
+        g_free = sub(&scale_mul(lambda, &ones_free), &g_free);
+
+        // TODO check
+        let m = g_free.iter().map(|x| x.abs()).max_by(|a, b| a.total_cmp(b)).unwrap();
+
+        if m <= tune.qp_zero_search_tol {
+            // q is roughly zero, so check KKT to see if we are at an optimum solution
+
+            // The free set is full, aka the working set is empty
+            if free_count == N {
+                return (d, iter);
+            }
+
+            // This is the gradient of the QP
+            // g = c + Qy
+            let g = add(grad, &mul(&hess, &d));
+
+            let smallest_multiplier_index = (0..N)
+                .filter(|row| working_set[*row])
+                .min_by(|i, j| g[*i].total_cmp(&g[*j]))
+                .expect("Working set is full!");
+
+            let smallest_muliplier = g[smallest_multiplier_index] - lambda;
+
+            // println!("m {m} smallest mult {smallest_muliplier}");
+            if smallest_muliplier >= -tune.qp_conv_tol {
+                return (d, iter);
+            }
+
+            // println!("Removing {smallest_multiplier_index} from working set");
+            working_set[smallest_multiplier_index] = false;
+        } else {
+            let mut p = [0.0; N];
+            let mut free_count = 0;
+            for row in 0..N {
+                if !working_set[row] {
+                    p[row] = g_free[free_count];
+                    free_count += 1;
+                }
+            }
+            // In theory we should use y[free_set] and q[free_set] to calculate this.
+            // However, we know that q[working_set] == 0.0, so this will be equivalent
+            // as long as there is at least one element in the free set. The current
+            // approach also means the indexes will match.
+            let (alpha, blocking_index) = feasible_step_size(&d, &p);
+
+            // y += alpha * p
+            // This could be slightly below 0 in some cases due to rounding, so clamp
+            d = std::array::from_fn(|i| (d[i] + alpha * p[i]).max(0.0));
+
+            if let Some(index) = blocking_index {
+                working_set[index] = true;
+                d[index] = 0.0;
+            }
+        }
+
+        iter += 1;
+    }
+
+    // If we run out of QP iterations, just return the latest value
+    // (we do not have to solve the QP perfectly).
+    (d, iter)
+}
+
 pub fn solve_qp_active_set<const N: usize>(
     q_mat: &Matrix<N>,
     c: &Vector<N>,

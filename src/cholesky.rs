@@ -198,21 +198,206 @@ pub fn backward_substitution<const N: usize>(n: usize, l: &Matrix<N>, b: &mut Ve
 
 struct PivotingCholesky<const N: usize> {
     p: [usize; N],
+    s: Vector<N>,
     l: Matrix<N>,
     d: Vector<N>,
+    rank: usize,
 }
 
-impl<const N: usize> PivotingCholesky<N> {
-    fn new(n: usize, a: &Matrix<N>) -> Self {
+// A positive semidefinite matrix satisfies abs(a[i][j]) <= sqrt(a[i][i] * a[j][j])
+// (See Matrix Calculations chapter on Cholesky Decomposition)
+// So if any diagonal element is zero (or small enough to be zero)
+// we set it and the corresponding row and column to zero.
+pub fn fixup_psd_matrix<const N: usize>(n: usize, a: &mut Matrix<N>) -> bool {
+    assert!(n <= N);
+    let mut fixup = false;
+    let tol = calc_tolerance(n, a);
+    for i in 0..n {
+        if a[i][i] <= tol {
+            fixup = true;
+            for j in 0..n {
+                a[i][j] = 0.0;
+                a[j][i] = 0.0;
+            }
+        }
+    }
+    fixup
+}
 
-        let eta = 0.0;
+// See "LAPACK-Style Codes for Level 2 and 3 Pivoted Cholesky Factorizations", C. Lucas
+// This is the tolerance they use there for zero elements, which seems reasonable
+fn calc_tolerance<const N: usize>(n: usize, a: &Matrix<N>) -> f64 {
+    assert!(n <= N);
+
+    let mut max_diag = 0.0;
+    for i in 0..n {
+        max_diag = a[i][i].max(max_diag);
+    }
+
+    (n as f64) * (f64::EPSILON / 2.0) * max_diag
+}
+
+// Precondition: the matrix a is symmetric positive semidefinite, and the diagonal is non-negative
+impl<const N: usize> PivotingCholesky<N> {
+    // a is passed in mutably (and consumed) because we need to swap its rows and columns
+    // during the factorization
+    // Optionally, pass in a lambda to use during regularization (after scaling)
+    fn new(n: usize, mut a: Matrix<N>, lambda: f64) -> Self {
+        // This removes the bounds checks in the assembly
+        assert!(n <= N);
+
+        let mut chol = PivotingCholesky { l: [[0.0f64; N]; N], d: [0.0f64; N], p: [0; N], rank: 0, s: [1.0; N] };
+
         for i in 0..n {
-            for j in i..n {
-                eta = a[i][j].abs().max(eta);
+            let diag = a[i][i];
+            // Pre-condition ensures that all diagonal elements are >= 0
+            debug_assert!(diag >= 0.0);
+            chol.s[i] = if diag == 0.0 {
+                1.0
+            } else {
+                // Using a power of two ensures lossless scaling of significand
+                round_pow_2(diag.sqrt().recip())
             }
         }
 
-        let tol = (n as f64) * (f64::EPSILON / 2.0) * eta;
+        for i in 0..n {
+            for j in 0..n {
+                // After scaling, diagonals of A are within [0.25, 1.0]
+                a[i][j] *= chol.s[i] * chol.s[j];
+            }
+        }
 
+        let tol = calc_tolerance(n, &a);
+
+        let mut schur_d = [0.0f64; N];
+
+        // Initialize arrays
+        for i in 0..n {
+            // Identity matrix
+            chol.l[i][i] = 1.0;
+            // Permutation matrix: input row/column i -> p[i]
+            chol.p[i] = i;
+            schur_d[i] = a[i][i];
+        }
+
+        // Temporary array for storing dot products
+        let mut t = [0.0; N];
+
+        for j in 0..n {
+            let mut max_piv = 0.0;
+            let mut piv = 0;
+            for k in j..n {
+                if schur_d[k] > max_piv {
+                    max_piv = schur_d[k];
+                    piv = k;
+                }
+            }
+
+            if max_piv <= tol {
+                chol.rank = j;
+                return chol;
+            }
+
+            // Pivot has been chosen, now swap!
+            chol.p.swap(j, piv);
+            schur_d.swap(j, piv);
+
+            // Swap rows
+            a.swap(j, piv);
+            // Swap columns
+            for r in 0..n {
+                a[r].swap(j, piv);
+            }
+
+            chol.l.swap(j, piv);
+            for r in 0..n {
+                chol.l[r].swap(j, piv);
+            }
+
+            let mut s_jj = 0.0;
+            for s in 0..j {
+                t[s] = chol.d[s] * chol.l[j][s];
+                s_jj = t[s].mul_add(chol.l[j][s], s_jj);
+            }
+
+            let d_j = a[j][j] - s_jj;
+
+            for i in (j + 1)..n {
+                let mut s_ij = 0.0;
+                for s in 0..j {
+                    s_ij = t[s].mul_add(chol.l[i][s], s_ij);
+                }
+                let c_ij = a[i][j] - s_ij;
+
+                chol.l[i][j] = c_ij / d_j;
+                // It is possible that this could be negative, but that is ok
+                // max_piv = 0.0 will exclude it
+                schur_d[i] -= chol.l[i][j] * c_ij;
+            }
+
+            chol.d[j] = d_j;
+        }
+
+        chol.rank = n;
+
+        chol
+    }
+
+    pub fn solve(&self, n: usize, b: &Vector<N>) -> Vector<N> {
+        assert!(n <= N);
+        assert!(self.rank == n);
+
+        let mut y = [0.0; N];
+        for i in 0..n {
+            let orig = self.p[i];
+            y[i] = self.s[orig] * b[orig];
+        }
+
+        forward_substitution(n, &self.l, &mut y);
+
+        // Diagonal scaling
+        for i in 0..n {
+            y[i] /= self.d[i];
+        }
+
+        backward_substitution(n, &self.l, &mut y);
+
+        let mut x = [0.0; N];
+        for i in 0..n {
+            let orig = self.p[i];
+            x[orig] = self.s[orig] * y[i];
+        }
+
+        x
+    }
+}
+
+// Rounds all normal numbers to the nearest power of two (toward zero)
+// This prevents over/underflow
+fn round_pow_2(x: f64) -> f64 {
+    // Zeroing out a subnormal number would turn it into literal zero,
+    // which isn't a power of two. So catch those and inf/nan here.
+    if !x.is_normal() {
+        return x;
+    }
+
+    let bits = x.to_bits();
+    // Zero out the fractional part, which rounds toward zero
+    let rounded = bits & 0xfff0_0000_0000_0000;
+
+    f64::from_bits(rounded)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::cholesky::round_pow_2;
+
+    #[test]
+    fn test_round_pow_2() {
+        let in_out = vec![(1.0, 1.0), (10.0, 8.0), (-10.0, -8.0), (0.0, 0.0), (f64::INFINITY, f64::INFINITY)];
+
+        for (input, output) in in_out.iter() {
+            assert_eq!(round_pow_2(*input), *output);
+        }
     }
 }
