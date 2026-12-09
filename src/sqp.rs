@@ -1,9 +1,7 @@
 use std::num::NonZeroU64;
 
 use crate::{
-    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one},
-    cholesky::{self, backward_substitution, unmodified_n},
-    simd::LoadStore,
+    algebra::{Matrix, Vector, add, add_n, dot, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, backward_substitution, fixup_psd_matrix, unmodified_n}, simd::LoadStore,
 };
 
 pub trait Objective<S, const N: usize> {
@@ -111,19 +109,38 @@ fn check_convergence<const N: usize>(x: &Vector<N>, g: &Vector<N>, tol: f64) -> 
     })
 }
 
-// Minimize 1/2 y^T Q y + c^T y, subject to y >= 0 and sum(y) = 1
-// However, there is a problem: Q could be very poorly scaled.
-// We want to let y = Az, where A is an invertible linear transformation
-// That fixes the scaling.
-// so we replace it with Q = PSASP^T = (PS)A(PS)^T
-// Minimize 1/2 y^T PS A SP^T y + c^T y, subject to y >= 0 and sum(y) = 1
-// Minimize 1/2 (SP^T y)^T A (SP^T y) + c^T y, subject to y >= 0 and sum(y) = 1
 
 // Minimize 1/2 (y - x)^T H (y - x) + g^T (y - x), subject to y >= 0 and sum(y) = 1
 // Let d = y - x. Then sum(y) = sum(x + d) = 1 + sum(d), and x + d >= 0
 // Equivalently, we thus get:
-// Minimize 1/2 d^T H d + g^T d, subject to d >= -x and sum(d) = 0
-pub fn solve_qp_search_direction<const N: usize>(
+// Minimize 1/2 d^T H d + g^T d, subject to d >= -x and sum(d) = 0, where x is in simplex
+// However, there is a problem: H could be poorly scaled.
+// So, we define a scaling matrix
+
+// (Once this is done, we can use unmodified Cholesky internally)
+
+pub fn solve_qp_search_direction_outer<const N: usize>(
+    hess: &Matrix<N>,
+    grad: &Vector<N>,
+    x: &Vector<N>,
+    tune: &Tuneables,
+) -> (Vector<N>, u64) {
+    let mut h = *hess;
+    let fixup = fixup_psd_matrix(&mut h);
+
+    // After equilibration, our choice of scaling factors ensures all diagonal elements are <= 1
+    // So the Lapack tolerance for a successful factorization is <= N * u
+    // After adding lambda, all d_j >= min eigenvalue >= lambda.
+    // So using a lambda > N * u will ensure the factorization succeeds
+    let initial_lambda = (N as f64) * f64::EPSILON;
+
+    // If we did a fixup, then the matrix has some diagonal elements that are zero
+    // and so at least one eigenvalue is zero. Hence regularize.
+    let lambda = if fixup { initial_lambda } else { 0.0 };
+
+}
+
+fn solve_qp_search_direction<const N: usize>(
     hess: &Matrix<N>,
     grad: &Vector<N>,
     x: &Vector<N>,
@@ -243,11 +260,12 @@ pub fn solve_qp_search_direction<const N: usize>(
 
             // y += alpha * p
             // This could be slightly below 0 in some cases due to rounding, so clamp
-            d = std::array::from_fn(|i| (d[i] + alpha * p[i]).max(0.0));
+            d = std::array::from_fn(|i| (d[i] + alpha * p[i]).max(-x[i]));
 
             if let Some(index) = blocking_index {
                 working_set[index] = true;
-                d[index] = 0.0;
+                // Pin d to the boundary constraint
+                d[index] = -x[index];
             }
         }
 
@@ -259,6 +277,7 @@ pub fn solve_qp_search_direction<const N: usize>(
     (d, iter)
 }
 
+// Minimize 1/2 y^T Q y + c^T y, subject to y >= 0 and sum(y) = 1
 pub fn solve_qp_active_set<const N: usize>(
     q_mat: &Matrix<N>,
     c: &Vector<N>,

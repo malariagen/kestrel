@@ -208,14 +208,13 @@ struct PivotingCholesky<const N: usize> {
 // (See Matrix Calculations chapter on Cholesky Decomposition)
 // So if any diagonal element is zero (or small enough to be zero)
 // we set it and the corresponding row and column to zero.
-pub fn fixup_psd_matrix<const N: usize>(n: usize, a: &mut Matrix<N>) -> bool {
-    assert!(n <= N);
+pub fn fixup_psd_matrix<const N: usize>(a: &mut Matrix<N>) -> bool {
     let mut fixup = false;
-    let tol = calc_tolerance(n, a);
-    for i in 0..n {
+    let tol = calc_tolerance(N, a);
+    for i in 0..N {
         if a[i][i] <= tol {
             fixup = true;
-            for j in 0..n {
+            for j in 0..N {
                 a[i][j] = 0.0;
                 a[j][i] = 0.0;
             }
@@ -237,40 +236,43 @@ fn calc_tolerance<const N: usize>(n: usize, a: &Matrix<N>) -> f64 {
     (n as f64) * (f64::EPSILON / 2.0) * max_diag
 }
 
-// Precondition: the matrix a is symmetric positive semidefinite, and the diagonal is non-negative
+// Precondition: the matrix a is symmetric positive semidefinite
 impl<const N: usize> PivotingCholesky<N> {
     // a is passed in mutably (and consumed) because we need to swap its rows and columns
     // during the factorization
     // Optionally, pass in a lambda to use during regularization (after scaling)
-    fn new(n: usize, mut a: Matrix<N>, lambda: f64) -> Self {
+    pub fn new(n: usize, mut a: Matrix<N>, lambda: f64) -> Self {
         // This removes the bounds checks in the assembly
         assert!(n <= N);
 
         let mut chol = PivotingCholesky { l: [[0.0f64; N]; N], d: [0.0f64; N], p: [0; N], rank: 0, s: [1.0; N] };
 
+        // Calculate scaling factors
         for i in 0..n {
             let diag = a[i][i];
-            // Pre-condition ensures that all diagonal elements are >= 0
-            debug_assert!(diag >= 0.0);
-            chol.s[i] = if diag == 0.0 {
-                1.0
+            chol.s[i] = if diag <= 0.0 {
+                // This will zero-out the rows and columns of this diag, required by PSD
+                0.0
             } else {
                 // Using a power of two ensures lossless scaling of significand
                 round_pow_2(diag.sqrt().recip())
             }
         }
 
+        // Equilibrate matrix
         for i in 0..n {
             for j in 0..n {
-                // After scaling, diagonals of A are within [0.25, 1.0]
+                // After scaling, the non-zero diagonals of A are within (0.25, 1.0]
                 a[i][j] *= chol.s[i] * chol.s[j];
             }
         }
 
-        let tol = calc_tolerance(n, &a);
+        // Regularize matrix
+        for i in 0..n {
+            a[i][i] += lambda;
+        }
 
         let mut schur_d = [0.0f64; N];
-
         // Initialize arrays
         for i in 0..n {
             // Identity matrix
@@ -279,6 +281,8 @@ impl<const N: usize> PivotingCholesky<N> {
             chol.p[i] = i;
             schur_d[i] = a[i][i];
         }
+
+        let tol = calc_tolerance(n, &a);
 
         // Temporary array for storing dot products
         let mut t = [0.0; N];
