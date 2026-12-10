@@ -69,13 +69,13 @@ pub fn modify_gmw_n<const N: usize>(n: usize, a: &Matrix<N>, l: &mut Matrix<N>, 
 // In theory, one can use complete pivoting to handle the case when a is PSD,
 // which will give some zero d values.
 // For symmetric indefinite matrices, one can use an LBL^T factorization instead
-struct Cholesky<const N: usize> {
+pub struct Cholesky<const N: usize> {
     l: Matrix<N>,
     d: Vector<N>,
 }
 
 impl<const N: usize> Cholesky<N> {
-    fn new(n: usize, a: &Matrix<N>) -> Self {
+    pub fn new(n: usize, a: &Matrix<N>) -> Self {
         // This removes the bounds checks in the assembly
         assert!(n <= N);
 
@@ -112,17 +112,21 @@ impl<const N: usize> Cholesky<N> {
         Cholesky { l, d }
     }
 
-    fn solve(&self, n: usize, b: &mut Vector<N>) {
+    pub fn solve(&self, n: usize, b: &Vector<N>) -> Vector<N> {
         assert!(n <= N);
 
-        forward_substitution(n, &self.l, b);
+        let mut y = *b;
+
+        forward_substitution(n, &self.l, &mut y);
 
         // Diagonal scaling
         for i in 0..n {
-            b[i] /= self.d[i];
+            y[i] /= self.d[i];
         }
 
-        backward_substitution(n, &self.l, b);
+        backward_substitution(n, &self.l, &mut y);
+
+        y
     }
 }
 
@@ -196,9 +200,58 @@ pub fn backward_substitution<const N: usize>(n: usize, l: &Matrix<N>, b: &mut Ve
     }
 }
 
-struct PivotingCholesky<const N: usize> {
+// Tikhonov regularization
+pub fn regularize_matrix<const N: usize>(a: &mut Matrix<N>, lambda: f64) {
+    for i in 0..N {
+        a[i][i] += lambda;
+    }
+}
+
+// This is equilibration for a positive semidefinite matrix
+pub struct JacobiEquilibration<const N: usize> {
+    pub s: Vector<N>
+}
+
+impl<const N: usize> JacobiEquilibration<N> {
+    pub fn new(a: &Matrix<N>, default: f64) -> Self {
+        let s = std::array::from_fn(|i| {
+            let diag = a[i][i];
+            if diag <= 0.0 {
+                // perhaps 1.0, not sure
+                default
+            } else {
+                // Using a power of two ensures lossless scaling of significand
+                round_pow_2(diag.sqrt().recip())
+            }
+        });
+
+        JacobiEquilibration { s }
+    }
+
+    pub fn scale_matrix(&self, a: &mut Matrix<N>) {
+        for i in 0..N {
+            for j in 0..N {
+                // After scaling, the non-zero diagonals of A are within (0.25, 1.0]
+                a[i][j] *= self.s[i] * self.s[j];
+            }
+        }
+    }
+
+    pub fn scale_vector(&self, v: &mut Vector<N>) {
+        for i in 0..N {
+            v[i] *= self.s[i];
+        }
+    }
+
+    pub fn unscale_vector(&self, v: &mut Vector<N>) {
+        for i in 0..N {
+            v[i] /= self.s[i];
+        }
+    }
+}
+
+pub struct PivotingCholesky<const N: usize> {
     p: [usize; N],
-    s: Vector<N>,
     l: Matrix<N>,
     d: Vector<N>,
     rank: usize,
@@ -240,37 +293,11 @@ fn calc_tolerance<const N: usize>(n: usize, a: &Matrix<N>) -> f64 {
 impl<const N: usize> PivotingCholesky<N> {
     // a is passed in mutably (and consumed) because we need to swap its rows and columns
     // during the factorization
-    // Optionally, pass in a lambda to use during regularization (after scaling)
-    pub fn new(n: usize, mut a: Matrix<N>, lambda: f64) -> Self {
+    pub fn new(n: usize, mut a: Matrix<N>) -> Self {
         // This removes the bounds checks in the assembly
         assert!(n <= N);
 
-        let mut chol = PivotingCholesky { l: [[0.0f64; N]; N], d: [0.0f64; N], p: [0; N], rank: 0, s: [1.0; N] };
-
-        // Calculate scaling factors
-        for i in 0..n {
-            let diag = a[i][i];
-            chol.s[i] = if diag <= 0.0 {
-                // This will zero-out the rows and columns of this diag, required by PSD
-                0.0
-            } else {
-                // Using a power of two ensures lossless scaling of significand
-                round_pow_2(diag.sqrt().recip())
-            }
-        }
-
-        // Equilibrate matrix
-        for i in 0..n {
-            for j in 0..n {
-                // After scaling, the non-zero diagonals of A are within (0.25, 1.0]
-                a[i][j] *= chol.s[i] * chol.s[j];
-            }
-        }
-
-        // Regularize matrix
-        for i in 0..n {
-            a[i][i] += lambda;
-        }
+        let mut chol = PivotingCholesky { l: [[0.0f64; N]; N], d: [0.0f64; N], p: [0; N], rank: 0 };
 
         let mut schur_d = [0.0f64; N];
         // Initialize arrays
@@ -326,6 +353,12 @@ impl<const N: usize> PivotingCholesky<N> {
 
             let d_j = a[j][j] - s_jj;
 
+            // Guard in case d_j gets very small (prevent division by close to zero)
+            if d_j <= tol {
+                chol.rank = j;
+                return chol;
+            }
+
             for i in (j + 1)..n {
                 let mut s_ij = 0.0;
                 for s in 0..j {
@@ -347,14 +380,17 @@ impl<const N: usize> PivotingCholesky<N> {
         chol
     }
 
+    pub fn rank(&self) -> usize {
+        self.rank
+    }
+
     pub fn solve(&self, n: usize, b: &Vector<N>) -> Vector<N> {
         assert!(n <= N);
         assert!(self.rank == n);
 
         let mut y = [0.0; N];
         for i in 0..n {
-            let orig = self.p[i];
-            y[i] = self.s[orig] * b[orig];
+            y[i] = b[self.p[i]];
         }
 
         forward_substitution(n, &self.l, &mut y);
@@ -368,8 +404,7 @@ impl<const N: usize> PivotingCholesky<N> {
 
         let mut x = [0.0; N];
         for i in 0..n {
-            let orig = self.p[i];
-            x[orig] = self.s[orig] * y[i];
+            x[self.p[i]] = y[i];
         }
 
         x
