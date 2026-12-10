@@ -35,7 +35,8 @@ impl Tuneables {
     pub fn new(sqp_max_iter: NonZeroU64, qp_max_iter: NonZeroU64) -> Tuneables {
         Tuneables {
             sqp_max_iter,
-            sqp_conv_tol: 1e-8,
+            // This is larger than sqrt(u) by a large factor, which gives us headroom
+            sqp_conv_tol: 1e-6,
             qp_max_iter,
             qp_conv_tol: 1e-10,
             // This was originally 1e-14, but that caused cycling in the QP solver
@@ -73,8 +74,6 @@ pub fn solve_sqp<S: LoadStore<L>, L, const N: usize, D: Objective<S, N> + GradHe
         //     }
         // }
 
-        // println!("{iter} {x:?} {g:?} {qp} {bl}");
-
         if check_convergence(&x, &g, tune.sqp_conv_tol) {
             let cond = estimate_condition_number(&x, &g, &h, tune.sqp_conv_tol);
             return (f, x, iter, cond);
@@ -85,7 +84,13 @@ pub fn solve_sqp<S: LoadStore<L>, L, const N: usize, D: Objective<S, N> + GradHe
 
         let (y, _qp_iter) = solve_qp_active_set(&h, &c, &x, true, tune);
 
-        let (fnew, xnew, _bls_iter) = backtracking_line_search(data, &x, &y, &g, f, tune);
+        // if iter > 90 {
+        //     println!("{iter} {f} {x:?} {g:?} {qp} {bl}");
+        // }
+
+        let p = sub(&y, &x);
+
+        let (fnew, xnew, _bls_iter) = backtracking_line_search(data, &x, &p, &g, f, tune);
 
         // qp = _qp_iter;
         // bl = _bls_iter;
@@ -275,22 +280,19 @@ fn feasible_step_size<const N: usize>(y: &Vector<N>, q: &Vector<N>) -> (f64, Opt
 fn backtracking_line_search<S, const N: usize, D: Objective<S, N>>(
     data: &D,
     x: &Vector<N>,
-    y: &Vector<N>,
+    p: &Vector<N>,
     g: &Vector<N>,
     f: f64,
     tune: &Tuneables,
 ) -> (f64, Vector<N>, u64) {
-    let p = sub(y, x);
     let t = tune.bls_sufficient_decrease * dot(g, &p);
 
     // We know that y = x + p is already feasible, so this is a feasible starting point
     let mut alpha = 1.0;
-    let mut iter = 0;
 
-    // bls_max_iter is NonZeroU64, so this loop will always terminate
-    loop {
-        // Numerically this is always feasible (>= 0) for floats
-        let xnew = add(x, &scale_mul(alpha, &p));
+    for iter in 0..tune.bls_max_iter.get() {
+        // Clamp at 0.0 just in case
+        let xnew = std::array::from_fn(|i| (x[i] + alpha * p[i]).max(0.0));
         // For numerical stability
         let xnew = sum_to_one(&xnew);
         // In theory we could store an intermediate array that makes
@@ -300,18 +302,13 @@ fn backtracking_line_search<S, const N: usize, D: Objective<S, N>>(
             return (fnew, xnew, iter);
         }
 
-        iter += 1;
-
-        // If we hit the maximum number of backtracks, then just
-        // return the last one. This could happen because of floating
-        // point problems, and it's better to be robust instead of
-        // throwing errors (let the main loop handle it).
-        if iter == tune.bls_max_iter.get() {
-            return (fnew, xnew, iter);
-        }
-
         alpha *= tune.bls_step_size_reduce;
     }
+
+    // If we hit the maximum number of backtracks then return the current point.
+    // This will cause the main loop to run until it terminates and log a warning.
+    // The usual cause of this is that the termination tolerances are too stringent.
+    (f, *x, tune.bls_max_iter.get())
 }
 
 // Practical Optimization, 8.3.3.2
