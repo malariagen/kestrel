@@ -41,9 +41,11 @@ impl Tuneables {
             // This was originally 1e-14, but that caused cycling in the QP solver
             // (likely due to floating point noise)
             qp_zero_search_tol: 1e-12,
-            bls_max_iter: NonZeroU64::new(10).unwrap(),
+            bls_max_iter: NonZeroU64::new(30).unwrap(),
             bls_sufficient_decrease: 1e-4,
-            bls_step_size_reduce: 0.9,
+            // Some of the allele frequencies need to backtrack quite significantly
+            // (In theory could use quadratic interpolation instead...)
+            bls_step_size_reduce: 0.5,
             epsilon: 1e-8,
         }
     }
