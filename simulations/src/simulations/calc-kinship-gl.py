@@ -62,14 +62,17 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
 
         seed = rng.integers(low=1, high=2**31)
         ngsrelate = ["ngsRelate", "-g", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", "-n", f"{samples_keep}", "-f", f"{depth_dir}/angsd-freq.txt", "-O", f"{depth_dir}/ngsrelate.tsv", "-l", "0.01", "-r", str(seed), "-p", f"{threads}"]
-        print(" ".join(ngsrelate))
+        ngs_cmd = " ".join(ngsrelate)
+        print(ngs_cmd)
         with open(f"{depth_dir}/ngsrelate.out", "w") as f:
-            subprocess.run(ngsrelate, check=True, text=True, stdout=f, stderr=f)
+            f.write(ngs_cmd + "\n")
+            f.flush()
+            subprocess.run(ngsrelate, check=True, stdout=f, stderr=f)
 
         kestrel = ["kestrel", "-s", f"{samples_keep}", "-m", "0.01", "-t", f"{threads}", "-f", "GL", f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
         print(" ".join(kestrel))
         with open(f"{depth_dir}/kestrel.out", "w") as f:
-            subprocess.run(kestrel, check=True, text=True, stdout=f, stderr=f)
+            subprocess.run(kestrel, check=True, stdout=f, stderr=f)
 
 if __name__ == '__main__':
 

@@ -70,18 +70,19 @@ pub fn run_cli(args: &[String]) -> Result<()> {
         .format_target(false)
         .init();
 
+    log::info!("Kestrel {}", env!("CARGO_PKG_VERSION"));
+    log::info!("Command {}", args.join(" "));
+
     let args = Args::parse_from(args);
 
     let vcf_file = &args.input;
-
-    log::info!("Kestrel {}", env!("CARGO_PKG_VERSION"));
-    log::info!("Parsing VCF {:?}", vcf_file);
-
     let parse_af = args.allele_freqs == AlleleFreqs::Info;
 
     let iters = args.iterations;
     let maf = args.minimum_allele_frequency;
     let num_samples = args.samples;
+
+    log::info!("Parsing VCF");
 
     let (samples, outputs) = match args.field {
         Field::GL => {
