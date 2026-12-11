@@ -153,21 +153,22 @@ fn write_output(ofile: PathBuf, samples: &[String], outputs: &[Vec<Output>]) -> 
         let sample1 = &samples[out.x];
         let sample2 = &samples[out.y];
 
-        let delta1 = out.jacquard[0];
-        let delta2 = out.jacquard[1];
-        let delta3 = out.jacquard[2];
-        let delta4 = out.jacquard[3];
-        let delta5 = out.jacquard[4];
-        let delta6 = out.jacquard[5];
-        let delta7 = out.jacquard[6];
-        let delta8 = out.jacquard[7];
-        let delta9 = out.jacquard[8];
+        // The trailing digits are not statistically significant, and f32 saves file space
+        let delta1 = out.jacquard[0] as f32;
+        let delta2 = out.jacquard[1] as f32;
+        let delta3 = out.jacquard[2] as f32;
+        let delta4 = out.jacquard[3] as f32;
+        let delta5 = out.jacquard[4] as f32;
+        let delta6 = out.jacquard[5] as f32;
+        let delta7 = out.jacquard[6] as f32;
+        let delta8 = out.jacquard[7] as f32;
+        let delta9 = out.jacquard[8] as f32;
 
-        let kinship = dot(&out.jacquard, &kinship_vec);
+        let kinship = dot(&out.jacquard, &kinship_vec) as f32;
 
         let iterations = out.iters;
-        let objective = out.obj;
-        let condition = out.cond.log10();
+        let objective = out.obj as f32;
+        let condition = out.cond.log10() as f32;
 
         writer.serialize((
             sample1, sample2, kinship, delta1, delta2, delta3, delta4, delta5, delta6, delta7, delta8, delta9,

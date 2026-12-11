@@ -2,6 +2,7 @@ import argparse
 
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
+import matplotlib.markers as markers
 import networkx as nx
 import numpy as np
 import pandas as pd
@@ -334,6 +335,13 @@ if __name__ == '__main__':
         ax=ax,
     )
 
+    #custom_markers={"Kestrel": "o", "NgsRelate": "s"}
+    #hue_order = ["Kestrel", "NgsRelate"]
+    #n_hues = len(hue_order)
+    #for i, coll in enumerate(ax.collections):
+        #m = markers.MarkerStyle(custom_markers[hue_order[i % n_hues]])
+        #coll.set_paths([m.get_path().transformed(m.get_transform())])
+
 # Log scale with standard integer tick labels
     ax.set_yscale("log")
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _: f"{int(y):,}"))
@@ -360,7 +368,7 @@ if __name__ == '__main__':
     )
 
 # Keep legend dots fully opaque even when plot points are translucent
-    leg = ax.legend(title="Tool", frameon=True, loc="upper left")
+    leg = ax.legend(title="Tool")
     for handle in leg.legend_handles:
         handle.set_alpha(1.0)
 
