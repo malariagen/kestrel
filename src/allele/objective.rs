@@ -1,8 +1,5 @@
 use crate::{
-    algebra::Vector,
-    lanevector::LaneVector,
-    log::Log,
-    simd::{Arith, Lane, Load},
+    algebra::Vector, lanevector::LaneVector, log::{Kahan, Log}, simd::{Arith, Lane, Load},
 };
 
 pub trait AlleleObjective<const A: usize, const G: usize>: Lane<f32> {
@@ -95,7 +92,7 @@ where
     S: Arith<f64> + Log + Load<M>,
 {
     // 4
-    let mut zs = S::zero();
+    let mut zs = Kahan::new();
     let ze = S::set(eps);
 
     let x0 = S::set(x[0]);
@@ -116,10 +113,10 @@ where
 
         let l = Log::log(p);
 
-        zs = l.add(zs);
+        zs.add(l);
     }
 
-    zs.radd()
+    zs.sum()
 }
 
 #[inline(always)]
@@ -128,7 +125,7 @@ where
     S: Arith<f64> + Log + Load<M>,
 {
     // 2
-    let mut zs = S::zero();
+    let mut zs = Kahan::new();
     let ze = S::set(eps);
 
     let x0 = S::set(x[0]);
@@ -161,10 +158,10 @@ where
 
         let l = Log::log(p);
 
-        zs = l.add(zs);
+        zs.add(l);
     }
 
-    zs.radd()
+    zs.sum()
 }
 
 #[inline(always)]
@@ -173,7 +170,7 @@ where
     S: Arith<f64> + Log + Load<M>,
 {
     // 2
-    let mut zs = S::zero();
+    let mut zs = Kahan::new();
     let ze = S::set(eps);
 
     let x0 = S::set(x[0]);
@@ -218,8 +215,8 @@ where
 
         let l = Log::log(p);
 
-        zs = l.add(zs);
+        zs.add(l);
     }
 
-    zs.radd()
+    zs.sum()
 }

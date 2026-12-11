@@ -25,6 +25,42 @@ pub trait Log {
     fn log(self) -> Self;
 }
 
+pub struct Kahan<S: Arith<f64>> {
+    hi: S,
+    lo: S
+}
+
+impl<S: Arith<f64>> Kahan<S> {
+    #[inline(always)]
+    pub fn new() -> Self {
+        Kahan { hi: S::zero(), lo: S::zero() }
+    }
+
+    // Algorithm 4 from "Tight and Rigorous Error Bounds for Basic etc."
+    // is the most formal way of doing this (DW+FP), takes 10 FP ops
+    // Algorithm 5 is another possibility for 11 FP ops
+    #[inline(always)]
+    pub fn add(&mut self, x: S) {
+        (self.hi, self.lo) = fast_two_sum_ss(self.hi, self.lo.add(x));
+    }
+
+    #[inline(always)]
+    pub fn sum(&self) -> f64 {
+        self.hi.radd()
+    }
+}
+
+// #[inline(always)]
+// fn two_sum_ss<S: Arith<f64>>(a: S, b: S) -> (S, S) {
+//     let s = a.add(b);
+//     let a_prime = s.sub(b);
+//     let b_prime = s.sub(a_prime);
+//     let delta_a = a.sub(a_prime);
+//     let delta_b = b.sub(b_prime);
+//     let t = delta_a.add(delta_b);
+//     (s, t)
+// }
+
 // Assumption: e_a >= e_b
 // https://en.wikipedia.org/wiki/2Sum
 // (a + b, (b - ((a + b) - a)))

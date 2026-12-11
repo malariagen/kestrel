@@ -1,8 +1,5 @@
 use crate::{
-    algebra::Vector,
-    lanevector::LaneVector,
-    log::Log,
-    simd::{Arith, Lane, Load},
+    algebra::Vector, lanevector::LaneVector, log::{Kahan, Log}, simd::{Arith, Lane, Load, lane::{f32x8, f64x8}},
 };
 
 #[inline(always)]
@@ -18,6 +15,11 @@ where
     return -(b + r) / n;
 }
 
+// #[target_feature(enable = "avx512f")]
+// pub fn compute_obj2_lane(blocks: &[[f32x8; 9]], x: &[f64; 9], eps: f64) -> f64 {
+//     compute_obj_lane::<__m512d, _>(blocks, x, eps)
+// }
+
 #[inline(always)]
 fn compute_obj_lane<S, M: Lane<f32>>(blocks: &[[M; 9]], x: &[f64; 9], eps: f64) -> f64
 where
@@ -27,7 +29,7 @@ where
     let zx: [S; 9] = std::array::from_fn(|i| S::set(x[i]));
 
     // 12
-    let mut zs = S::zero();
+    let mut zs = Kahan::new();
     let ze = S::set(eps);
 
     for block in blocks.iter() {
@@ -45,11 +47,10 @@ where
 
         let l = Log::log(d);
 
-        zs = zs.add(l);
+        zs.add(l);
     }
 
-    // Perhaps do something with zc too...
-    zs.radd()
+    zs.sum()
 }
 
 // MUST look at assembly. Essential!
