@@ -106,6 +106,9 @@ fn check_convergence<const N: usize>(x: &Vector<N>, g: &Vector<N>, tol: f64) -> 
     // This is the Lagrange multiplier for the sum-to-one constraint
     let lambda = dot(x, g);
 
+    // This makes the tolerance scale-invariant with respect to the gradient
+    let tol = lambda.abs() * tol;
+
     // If x == 0 then gx >= lambda
     // And if x > 0.0 then gx == lambda
 
