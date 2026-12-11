@@ -64,16 +64,16 @@ enum AlleleFreqs {
     Info,
 }
 
-pub fn run_cli(args: &[String]) -> Result<()> {
+pub fn run_cli(cmd_args: &[String]) -> Result<()> {
+    let args = Args::parse_from(cmd_args);
+
     Builder::from_env(Env::default().default_filter_or("info"))
         .format_timestamp(None)
         .format_target(false)
         .init();
 
     log::info!("Kestrel {}", env!("CARGO_PKG_VERSION"));
-    log::info!("Command {}", args.join(" "));
-
-    let args = Args::parse_from(args);
+    log::info!("Command {}", cmd_args.join(" "));
 
     let vcf_file = &args.input;
     let parse_af = args.allele_freqs == AlleleFreqs::Info;
