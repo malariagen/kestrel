@@ -87,7 +87,7 @@ where
 
     let handle = bar.clone_handle();
 
-    let tune = Tuneables::new(iterations, NonZeroU64::new(10).unwrap());
+    let tune = Tuneables::new(iterations, NonZeroU64::new(3*9+1).unwrap());
 
     let mut nested_outputs = vec![vec![]; num_samples];
 

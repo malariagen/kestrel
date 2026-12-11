@@ -109,7 +109,7 @@ where
     // TODO replace this array with a better type
     let gl: Vec<_> = gl.outer_iter().collect();
 
-    let tune = Tuneables::new(iterations, NonZeroU64::new(A as u64 + 1).unwrap());
+    let tune = Tuneables::new(iterations, NonZeroU64::new(3*A as u64 + 1).unwrap());
 
     let mut af = vec![[0.0; A]; gl.len()];
     (af.par_iter_mut(), gl.par_iter())
