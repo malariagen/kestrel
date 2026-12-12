@@ -34,7 +34,7 @@ python analyze-sim.py AnoGam
 python simulate-gt.py 248956422 1.15235e-08 1.29e-08 1 HomSap --ne 10000 -r 50
 ls -d HomSap/* | xargs -P 0 -I % python subsample-vcf.py %/1.vcf.bgz %/GT.vcf.bgz 100000 -d 1000
 python simulate-gl.py HomSap --depths=1,5,10,20,30
-python calc-kinship-gl.py HomSap -k 16 -t 516
+python calc-kinship-gl.py HomSap -k 16
 python analyze-sim.py HomSap
 ```
 

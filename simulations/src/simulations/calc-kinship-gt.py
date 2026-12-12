@@ -16,7 +16,7 @@ def calculate(rep_dir, seed_seq, threads):
     print(f"Calculating {rep_dir}...")
 
     seed = rng.integers(low=1, high=2**31)
-    ngsrelate = ["ngsRelate", "-h", f"{rep_dir}/GT.vcf.bgz", "-O", f"{rep_dir}/ngsrelate.tsv", "-T", "GT", "-l", "0.0", "-r", str(seed), "-p", f"{threads}"]
+    ngsrelate = ["ngsRelate", "-h", f"{rep_dir}/GT.vcf.bgz", "-O", f"{rep_dir}/ngsrelate.tsv", "-T", "GT", "-l", "0.01", "-r", str(seed), "-p", f"{threads}"]
     ngs_cmd = " ".join(ngsrelate)
     print(ngs_cmd)
     with open(f"{rep_dir}/ngsrelate.out", "w") as f:
@@ -24,7 +24,7 @@ def calculate(rep_dir, seed_seq, threads):
         f.flush()
         subprocess.run(ngsrelate, check=True, stdout=f, stderr=f)
 
-    kestrel = ["kestrel", "-t", f"{threads}", "-t", "GT", f"{rep_dir}/GT.vcf.bgz", f"{rep_dir}/kestrel.tsv"]
+    kestrel = ["kestrel", "-m", "0.01", "-t", f"{threads}", "-f", "GT", f"{rep_dir}/GT.vcf.bgz", f"{rep_dir}/kestrel.tsv"]
     print(" ".join(kestrel))
     with open(f"{rep_dir}/kestrel.out", "w") as f:
         subprocess.run(kestrel, check=True, stdout=f, stderr=f)

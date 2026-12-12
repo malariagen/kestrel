@@ -116,6 +116,7 @@ pub fn run_cli(cmd_args: &[String]) -> Result<()> {
                 result.af,
                 args.threads,
                 iters,
+                maf,
                 num_samples,
             );
             (result.samples, outputs)

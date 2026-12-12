@@ -205,6 +205,8 @@ def plot_kinship(df):
 
     plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
     plt.savefig(f"{args.dir}/kinship_distribution.pdf", bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_distribution.svg", bbox_inches="tight")
+    plt.close(g.fig)
 
 def plot_kinship_error(df):
 
@@ -244,6 +246,7 @@ def plot_kinship_error(df):
 
     plt.savefig(f"{args.dir}/kinship_error.png", dpi=300, bbox_inches="tight")
     plt.savefig(f"{args.dir}/kinship_error.pdf", bbox_inches="tight")
+    plt.savefig(f"{args.dir}/kinship_error.svg", bbox_inches="tight")
     plt.close(g.fig)
 
 

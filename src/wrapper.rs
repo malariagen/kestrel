@@ -4,12 +4,7 @@ use ndarray::{Array2, ArrayView2};
 use paralight::threads::{CpuPinningPolicy, RangeStrategy, ThreadCount, ThreadPool, ThreadPoolBuilder};
 
 use crate::{
-    coefficients::Output,
-    lanearray2::{LaneArray2, convert_to_lanes},
-    lanevector::{LaneVector, LaneVectorBuilder},
-    simd::{Lane, simd::Simd},
-    util::ResourceTracker,
-    vcf::{AlleleFrequencies, GenotypeLikelihoods, Genotypes},
+    algebra::sum_to_one, coefficients::Output, lanearray2::{LaneArray2, convert_to_lanes}, lanevector::{LaneVector, LaneVectorBuilder}, simd::{Lane, simd::Simd}, util::ResourceTracker, vcf::{AlleleFrequencies, GenotypeLikelihoods, Genotypes},
 };
 
 pub fn calculate_relatedness_coefficients_gt(
@@ -17,24 +12,31 @@ pub fn calculate_relatedness_coefficients_gt(
     allele_frequencies: Option<AlleleFrequencies>,
     threads: Option<NonZeroUsize>,
     iterations: NonZeroU64,
-    // TODO maybe add maf support here too? And then remove entries that are zeroed out similar to GL
+    minimum_allele_frequency: Option<f64>,
     num_samples: Option<usize>,
 ) -> Vec<Vec<Output>> {
     let tracker = ResourceTracker::new();
 
-    // This works, suprisingly
+    // This is the smallest allele frequency possible given our sample size
+    // Anything lower than this is just noise
+    let maf = minimum_allele_frequency.unwrap_or(1.0 / (2.0 * genotypes.samples as f64));
+
+    assert!(
+        0.0 <= maf && maf <= 1.0,
+        "Minimum allele frequency must be within 0 to 1"
+    );
+
     let allele_frequencies = match allele_frequencies {
         Some(af) => af,
         None => {
-            let af2 = calculate_allele_frequencies::<2>(genotypes.gt2.view());
-            let af3 = calculate_allele_frequencies::<3>(genotypes.gt3.view());
-            let af4 = calculate_allele_frequencies::<4>(genotypes.gt4.view());
+            let af2 = calculate_allele_frequencies::<2>(genotypes.gt2.view(), maf);
+            let af3 = calculate_allele_frequencies::<3>(genotypes.gt3.view(), maf);
+            let af4 = calculate_allele_frequencies::<4>(genotypes.gt4.view(), maf);
             AlleleFrequencies { af2, af3, af4 }
         }
     };
 
-    // TODO in theory we could do some checks here that the af are non-negative, sum to one
-    // Indexing will work, etc.
+    // TODO re-order the genotypes if some have frequency zero, like we do with the others
 
     let simd = Simd::detect();
 
@@ -277,7 +279,7 @@ fn split_gl_af<L: Lane<f32>>(
     let mut nonzero_gl_indices = Vec::with_capacity(10);
     let mut gl_buf = Vec::with_capacity(10);
 
-    remove_zero_frequencies(
+    remove_zero_frequencies_gl(
         genotype_likelihoods.gl2.view(),
         &allele_frequencies.af2,
         &mut af2b,
@@ -294,7 +296,7 @@ fn split_gl_af<L: Lane<f32>>(
     drop(genotype_likelihoods.gl2);
     drop(allele_frequencies.af2);
 
-    remove_zero_frequencies(
+    remove_zero_frequencies_gl(
         genotype_likelihoods.gl3.view(),
         &allele_frequencies.af3,
         &mut af2b,
@@ -311,7 +313,7 @@ fn split_gl_af<L: Lane<f32>>(
     drop(genotype_likelihoods.gl3);
     drop(allele_frequencies.af3);
 
-    remove_zero_frequencies(
+    remove_zero_frequencies_gl(
         genotype_likelihoods.gl4.view(),
         &allele_frequencies.af4,
         &mut af2b,
@@ -369,7 +371,7 @@ fn split_gl_af<L: Lane<f32>>(
 
 // Some bases may be observed at a site due to read errors (even though they don't exist there)
 // So if the allele frequencies are zero then remove them
-fn remove_zero_frequencies<L: Lane<f32>, const A: usize, const G: usize>(
+fn remove_zero_frequencies_gl<L: Lane<f32>, const A: usize, const G: usize>(
     gl: ArrayView2<[f32; G]>,
     af: &[[f32; A]],
     af2b: &mut LaneVectorBuilder<'_, f32, L, 2>,
@@ -429,20 +431,29 @@ fn remove_zero_frequencies<L: Lane<f32>, const A: usize, const G: usize>(
     });
 }
 
-fn calculate_allele_frequencies<const A: usize>(genotypes: ArrayView2<[u8; 2]>) -> Vec<[f32; A]> {
+fn calculate_allele_frequencies<const A: usize>(genotypes: ArrayView2<[u8; 2]>, maf: f64) -> Vec<[f32; A]> {
     genotypes
         .outer_iter()
         .map(|samples| {
-            let mut f = [0u64; A];
+            let mut counts = [0u64; A];
 
             for gt in samples.iter() {
-                f[usize::from(gt[0])] += 1;
-                f[usize::from(gt[1])] += 1;
+                counts[usize::from(gt[0])] += 1;
+                counts[usize::from(gt[1])] += 1;
             }
 
             let total_alleles = 2 * samples.len();
 
-            f.map(|c| (c as f64) / (total_alleles as f64)).map(|a| a as f32)
+            let mut freq = counts.map(|c| (c as f64) / (total_alleles as f64));
+            for a in freq.iter_mut() {
+                if *a > 0.0 && *a < maf {
+                    *a = 0.0;
+                }
+            }
+
+            let freq = sum_to_one(&freq);
+
+            freq.map(|a| a as f32)
         })
         .collect()
 }
