@@ -16,6 +16,7 @@ cb_palette = {
     "True": "#009E73",
     "NgsRelate": "#E69F00",
     "Kestrel": "#56B4E9",
+    "KING": "#CC79A7"
 }
 
 def tvd(p, q):
@@ -50,30 +51,28 @@ def parse_ngsrelate(infile):
 
     jac = dict()
     kin = dict()
-    iters = dict()
+    king = dict()
     for (rel, pair) in indices.items():
         match = (df['a'] == pair[0]) & (df['b'] == pair[1])
         cols = [f'J{i}' for i in range(1, 10)]
         jac[rel] = df.loc[match, cols].to_numpy().flatten()
         kin[rel] = float(df.loc[match, 'theta'].item())
-        iters[rel] = float(df.loc[match, 'nIter'].item())
+        king[rel] = float(df.loc[match, 'KING'].item())
 
-    return jac, kin, iters
+    return jac, kin, king
 
 def parse_kestrel(infile):
     df = pd.read_csv(infile, sep='\t')
 
     jac = dict()
     kin = dict()
-    iters = dict()
     for rel in rels:
         match = (df['sample1'] == f"{rel}0") & (df['sample2'] == f"{rel}1")
         cols = [f'jacquard{i}' for i in range(1, 10)]
         jac[rel] = df.loc[match, cols].to_numpy().flatten()
         kin[rel] = float(df.loc[match, "kinship"].item())
-        iters[rel] = float(df.loc[match, "iterations"].item())
 
-    return jac, kin, iters
+    return jac, kin
 
 def process_reps(base_dir):
     records = []
@@ -86,8 +85,8 @@ def process_reps(base_dir):
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 
-            ngs_jac, ngs_kin, ngs_iter = parse_ngsrelate(f"{depth_dir}/ngsrelate.tsv")
-            kes_jac, kes_kin, kes_iter = parse_kestrel(f"{depth_dir}/kestrel.tsv")
+            ngs_jac, ngs_kin, king_kin = parse_ngsrelate(f"{depth_dir}/ngsrelate.tsv")
+            kes_jac, kes_kin = parse_kestrel(f"{depth_dir}/kestrel.tsv")
 
             for rel in rels:
                 records.append({
@@ -95,33 +94,40 @@ def process_reps(base_dir):
                     "depth": depth,
                     "rel": rel,
                     "Tool": "True",
-                    "iterations": 0,
                     "kinship": true_kin[rel],
-                    "jac_tvd": 0.0,
+                    #"jac_tvd": 0.0,
                     "kin_abs_err": 0.0
-                } | {f"jac{i+1}": true_jac[rel][i] for i in range(9)})
+                }) #| {f"jac{i+1}": true_jac[rel][i] for i in range(9)})
 
                 records.append({
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
                     "Tool": "NgsRelate",
-                    "iterations": ngs_iter[rel],
                     "kinship": ngs_kin[rel],
-                    "jac_tvd": tvd(true_jac[rel], ngs_jac[rel]),
+                    #"jac_tvd": tvd(true_jac[rel], ngs_jac[rel]),
                     "kin_abs_err":  np.abs(true_kin[rel] - ngs_kin[rel])
-                } | {f"jac{i+1}": ngs_jac[rel][i] for i in range(9)})
+                }) #| {f"jac{i+1}": ngs_jac[rel][i] for i in range(9)})
 
                 records.append({
                     "rep": rep_dir.name,
                     "depth": depth,
                     "rel": rel,
                     "Tool": "Kestrel",
-                    "iterations": kes_iter[rel],
                     "kinship": kes_kin[rel],
-                    "jac_tvd": tvd(true_jac[rel], kes_jac[rel]),
+                    #"jac_tvd": tvd(true_jac[rel], kes_jac[rel]),
                     "kin_abs_err":  np.abs(true_kin[rel] - kes_kin[rel])
-                } | {f"jac{i+1}": kes_jac[rel][i] for i in range(9)})
+                }) #| {f"jac{i+1}": kes_jac[rel][i] for i in range(9)})
+
+                records.append({
+                    "rep": rep_dir.name,
+                    "depth": depth,
+                    "rel": rel,
+                    "Tool": "KING",
+                    "kinship": king_kin[rel],
+                    #"jac_tvd": tvd(true_jac[rel], kes_jac[rel]),
+                    "kin_abs_err":  np.abs(true_kin[rel] - king_kin[rel])
+                }) #| {f"jac{i+1}": kes_jac[rel][i] for i in range(9)})
 
     return pd.DataFrame(records)
 
@@ -130,13 +136,6 @@ def print_tables(df, tool):
 
     df_tool = df[df["Tool"] == tool]
 
-    tvd_table = df_tool.pivot_table(
-        index="rel",
-        columns="depth",
-        values="jac_tvd",
-        aggfunc="mean"
-    ).reindex(rels)
-
     kin_table = df_tool.pivot_table(
         index="rel",
         columns="depth",
@@ -144,25 +143,18 @@ def print_tables(df, tool):
         aggfunc="mean"
     ).reindex(rels)
 
-    iter_table = df_tool.pivot_table(
-        index="rel",
-        columns="depth",
-        values="iterations",
-        aggfunc="mean"
-    ).reindex(rels)
-
-    tvd_table = tvd_table.reindex(sorted(tvd_table.columns), axis=1)
+    #tvd_table = tvd_table.reindex(sorted(tvd_table.columns), axis=1)
     kin_table = kin_table.reindex(sorted(kin_table.columns), axis=1)
-    iter_table = iter_table.reindex(sorted(iter_table.columns), axis=1)
+    #iter_table = iter_table.reindex(sorted(iter_table.columns), axis=1)
 
-    print("Jacquard TVD")
-    print(tvd_table.round(4))
+    #print("Jacquard TVD")
+    #print(tvd_table.round(4))
 
     print("Kinship Err")
     print(kin_table.round(4))
 
-    print("Average iterations")
-    print(iter_table.round(4))
+    #print("Average iterations")
+    #print(iter_table.round(4))
 
 def plot_kinship(df):
     sns.set_theme(style="ticks", font_scale=1.1)
@@ -183,7 +175,7 @@ def plot_kinship(df):
         x="depth_str",
         y="kinship",
         hue="Tool",
-        hue_order=["True", "Kestrel", "NgsRelate"],
+        hue_order=["True", "Kestrel", "NgsRelate", "KING"],
         palette=cb_palette,
         col="rel",
         col_order=rel_labels.values(),
@@ -221,9 +213,9 @@ def plot_kinship_error(df):
         y="kin_abs_err",
         hue="Tool",
         style="Tool",
-        markers={"Kestrel": "o", "NgsRelate": "s"},
-        dashes={"Kestrel": (2, 2), "NgsRelate": ""},
-        hue_order=["Kestrel", "NgsRelate"],
+        markers={"Kestrel": "o", "NgsRelate": "s", "KING": "^"},
+        dashes={"Kestrel": (2, 2), "NgsRelate": "", "KING": (1, 1)},
+        hue_order=["Kestrel", "NgsRelate", "KING"],
         palette=cb_palette,
         col="rel",
         col_order=rel_labels.values(),
@@ -261,6 +253,7 @@ if __name__ == '__main__':
     df = process_reps(args.dir)
     print_tables(df, "NgsRelate")
     print_tables(df, "Kestrel")
+    print_tables(df, "KING")
 
     df = df.sort_values(by="depth")
     df["depth_str"] = df["depth"].astype(str) + "x"

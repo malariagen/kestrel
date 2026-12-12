@@ -24,7 +24,7 @@ ls -d AnoGam/* | xargs -P 0 -I % bcftools concat -Oz -o %/AnoGam.vcf.bgz %/2L.vc
 ls -d AnoGam/* | xargs -P 0 -I % python subsample-vcf.py %/AnoGam.vcf.bgz %/GT.vcf.bgz 100000 -d 1000
 
 python simulate-gl.py AnoGam --depths=1,5,10,20,30
-python calc-kinship-gl.py AnoGam -k 16 -t 516
+python calc-kinship-gl.py AnoGam -k 16
 python analyze-sim.py AnoGam 
 ```
 

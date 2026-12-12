@@ -12,7 +12,8 @@ import util
 
 cb_palette = {
     "Kestrel": "#56B4E9",
-    "NgsRelate": "#009E73"
+    "NgsRelate": "#009E73",
+    "KING": "#CC79A7"
 }
 
 def parse_kestrel_runtime(path):
@@ -58,8 +59,6 @@ def process_reps(base_dir):
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 
-            cols = ["sample1", "sample2", "kinship"]# + [f"jacquard{i}" for i in range(1, 10)] + ["iterations"]
-
             ngs_df = pd.read_csv(f"{depth_dir}/ngsrelate.tsv", sep='\t')
             ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2"}) # | {f"J{i}": f"jacquard{i}" for i in range(1, 10)}
 
@@ -72,8 +71,9 @@ def process_reps(base_dir):
             # Overwrite the ngsrelate names with the kestrel ones, since those match the VCF
             ngs_df[["sample1", "sample2"]] = kes_df[["sample1", "sample2"]].to_numpy()
 
+            cols = ["sample1", "sample2", "kinship", "iterations"]# + [f"jacquard{i}" for i in range(1, 10)] + ["iterations"]
             ngs_sub = ngs_df[cols].assign(tool="NgsRelate")
-            king_sub = ngs_df[["sample1", "sample2", "KING"]].rename(columns={"KING": "kinship"}).assign(tool="KING")
+            king_sub = ngs_df[["sample1", "sample2", "iterations", "KING"]].rename(columns={"KING": "kinship"}).assign(tool="KING")
             kes_sub = kes_df[cols].assign(tool="Kestrel")
 
             combined = pd.concat([ngs_sub, king_sub, kes_sub], ignore_index=True).assign(repetition=rep_dir.name, depth=depth)
@@ -96,15 +96,7 @@ def process_reps(base_dir):
                 "time": ngs_time
             })
 
-    combined_df = pd.concat(gl_dfs, ignore_index=True)
-
-    # sort the keys so they are in alphabetical order
-    for df_ in (combined_df, same_group_pairs):
-        s1 = df_[["sample1", "sample2"]].min(axis=1)
-        s2 = df_[["sample1", "sample2"]].max(axis=1)
-        df_["sample1"], df_["sample2"] = s1, s2
-
-    gl_df = combined_df.merge(same_group_pairs, on=["sample1", "sample2"], how="inner")
+    gl_df = pd.concat(gl_dfs, ignore_index=True)
 
     return gl_df, pd.DataFrame(records)
 
@@ -173,9 +165,6 @@ def plot_pairwise_concordance(gl_df, dir):
     for ax, d in zip(axes, depths):
         sub = piv[piv["depth"] == d]
         ax.plot([0, 0.55], [0, 0.55], ls="--", color="gray", lw=1, zorder=1)
-        #for thresh in [0.125, 0.25]:
-        #    ax.axhline(thresh, ls=":", color="#BBBBBB", lw=0.8, zorder=0)
-        #    ax.axvline(thresh, ls=":", color="#BBBBBB", lw=0.8, zorder=0)
         ax.scatter(sub["NgsRelate"], sub["Kestrel"], alpha=0.45, s=16, color="#0072B2", edgecolors="none")
         ax.set_title(f"{d}x")
         ax.set_xlabel("NgsRelate Kinship")
@@ -226,7 +215,7 @@ def plot_iterations_violin(df, rep_dir):
     fig, ax = plt.subplots(figsize=(9, 5))
 
     sns.violinplot(
-        data=df,
+        data=df[df["tool"].isin(["NgsRelate", "Kestrel"])],
         x="depth_str",
         y="iterations",
         hue="tool",
@@ -235,7 +224,7 @@ def plot_iterations_violin(df, rep_dir):
         gap=0.2,
         log_scale=True,
         cut=0,
-        density_norm="count",
+        density_norm="width",
         palette=cb_palette,
         ax=ax,
     )
@@ -270,69 +259,19 @@ def plot_iterations_violin(df, rep_dir):
     plt.tight_layout()
     plt.savefig(f"{rep_dir}/iterations_violin.png", dpi=300)
 
-def plot_kinship_distribution(df, rep_dir):
-    fig, ax = plt.subplots(figsize=(10, 5))
-
-    sns.violinplot(
-        data=df,
-        x="depth_str",
-        y="kinship",
-        hue="tool",
-        split=True,
-        inner=None,
-        cut=0,
-        density_norm="count",
-        palette=cb_palette,
-        ax=ax,
-    )
-
-    ax.set_xlabel("Sequencing Depth")
-    ax.set_ylabel("Estimated Kinship")
-    ax.set_title("Kinship Estimates by Depth")
-    ax.legend(title="Tool", frameon=True)
-
-    plt.tight_layout()
-    plt.savefig(f"{rep_dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
-
-
-if __name__ == '__main__':
-
-    p = argparse.ArgumentParser()
-    p.add_argument("dir", type=str, help="VCF file directory")
-    #p.add_argument("pairs", type=str, help="CSV of related pairs")
-    args = p.parse_args()
-
-    #pairs = pd.read_csv(args.pairs)[["sample1", "sample2"]]
-
-    gl_df, df_time = process_reps(args.dir, pairs)
-
-    gl_df = gl_df.sort_values(by="depth")
-    gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
-
-    print(df_time)
-
-    sns.set_theme(style="ticks")
-
-    #plot_kinship_graph(gt_df, 0.2)
-    #print_kinship_err(gt_df, df, 0.2)
-    plot_pairwise_concordance(gl_df, args.dir)
-
-    sns.set_theme(style="ticks")
-
-    plot_iterations_violin(gl_df, args.dir)
-    plot_kinship_distribution(gl_df, args.dir)
-
+def plot_iterations_strip(df, rep_dir):
 
     fig, ax = plt.subplots(figsize=(9, 5))
 
     sns.stripplot(
-        data=gl_df,
+        data=df[df["tool"].isin(["NgsRelate", "Kestrel"])],
         x="depth_str",
         y="iterations",
         hue="tool",
         dodge=True,             # places ngsrelate and kestrel side-by-side at each depth
         jitter=0.25,            # spreads overlapping points horizontally
         alpha=0.25,             # transparency reveals point density at the 10,003 ceiling
+        log_scale=True,
         size=3.5,
         palette=cb_palette,
         ax=ax,
@@ -346,7 +285,6 @@ if __name__ == '__main__':
         #coll.set_paths([m.get_path().transformed(m.get_transform())])
 
 # Log scale with standard integer tick labels
-    ax.set_yscale("log")
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _: f"{int(y):,}"))
     ax.set_ylim(1, 22000)
 
@@ -381,6 +319,58 @@ if __name__ == '__main__':
 
     plt.tight_layout()
     plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
+
+def plot_kinship_distribution(df, rep_dir):
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    sns.violinplot(
+        data=df,
+        x="depth_str",
+        y="kinship",
+        hue="tool",
+        #split=True,
+        inner=None,
+        cut=0,
+        density_norm="width",
+        palette=cb_palette,
+        ax=ax,
+    )
+
+    ax.set_xlabel("Sequencing Depth")
+    ax.set_ylabel("Estimated Kinship")
+    ax.set_title("Kinship Estimates by Depth")
+    ax.legend(title="Tool", frameon=True)
+
+    plt.tight_layout()
+    plt.savefig(f"{rep_dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
+
+if __name__ == '__main__':
+
+    p = argparse.ArgumentParser()
+    p.add_argument("dir", type=str, help="VCF file directory")
+    #p.add_argument("pairs", type=str, help="CSV of related pairs")
+    args = p.parse_args()
+
+    #pairs = pd.read_csv(args.pairs)[["sample1", "sample2"]]
+
+    gl_df, df_time = process_reps(args.dir)
+
+    gl_df = gl_df.sort_values(by="depth")
+    gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
+
+    print(df_time)
+
+    sns.set_theme(style="ticks")
+
+    #plot_kinship_graph(gt_df, 0.2)
+    #print_kinship_err(gt_df, df, 0.2)
+    plot_pairwise_concordance(gl_df, args.dir)
+
+    sns.set_theme(style="ticks")
+
+    plot_iterations_violin(gl_df, args.dir)
+    plot_iterations_strip(gl_df, args.dir)
+    plot_kinship_distribution(gl_df, args.dir)
 
     summary_by_tool = (
         #df.groupby(["depth", "tool"], observed=True)["iterations"]
