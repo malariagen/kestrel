@@ -13,6 +13,7 @@ dependencies = [
     "seaborn>=0.13.2",
     "ipykernel>=7.4.0",
     "jupyterlab>=4.6.6",
+    "cyvcf2>=0.35.1",
 ]
 
 [build-system]

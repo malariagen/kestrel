@@ -10,15 +10,47 @@ pairs_out_path = "gnomad_related_pairs.csv"
 with gzip.open(tsv_path, mode="rt", encoding="utf-8") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
 
-hq_samples = { row["s"] for row in rows if row["high_quality"].strip().lower() == "true" }
+hq_samples = { row["s"] for row in rows if row["high_quality"].strip().lower() == "true" and }
 
 related_hq_samples = []
 related_hq_pairs = {}
+
+study_region = dict()
+population = dict()
+genetic_region = dict()
+gnomad_labeled_subpop = dict()
 
 for row in rows:
     sample_id = row["s"]
     if sample_id not in hq_samples:
         continue
+
+    raw_rel = row.get("hgdp_tgp_meta").strip()
+    meta = json.loads(raw_rel)
+
+    sr = meta["study_region"]
+    if sr not in study_region:
+        study_region[sr] = 1
+    else:
+        study_region[sr] += 1
+
+    sr = meta["population"]
+    if sr not in population:
+        population[sr] = 1
+    else:
+        population[sr] += 1
+
+    sr = meta["genetic_region"]
+    if sr not in genetic_region:
+        genetic_region[sr] = 1
+    else:
+        genetic_region[sr] += 1
+
+    sr = meta["gnomad_labeled_subpop"]
+    if sr not in gnomad_labeled_subpop:
+        gnomad_labeled_subpop[sr] = 1
+    else:
+        gnomad_labeled_subpop[sr] += 1
 
     raw_rel = row.get("relatedness_inference", "").strip()
     related_list = json.loads(raw_rel).get("related_samples")
@@ -63,3 +95,9 @@ with open(pairs_out_path, mode="w", newline="", encoding="utf-8") as csv_out:
 
 print(f"Wrote {len(related_hq_samples)} related and {len(unrelated_hq_samples)} unrelated high_quality samples to {out_path}")
 print(f"Wrote {len(sorted_pairs)} related high_quality pairs to {pairs_out_path}")
+
+print(study_region)
+print(population)
+print(genetic_region)
+print(gnomad_labeled_subpop)
+

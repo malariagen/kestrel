@@ -47,7 +47,7 @@ def parse_ngsrelate_runtime(path):
                 t2 = float(words[9])
                 return t1 - t2
 
-def process_reps(base_dir, same_group_pairs):
+def process_reps(base_dir):
     rep_dirs = util.list_dirs(base_dir)
 
     gl_dfs = []
@@ -58,10 +58,10 @@ def process_reps(base_dir, same_group_pairs):
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
 
-            cols = ["sample1", "sample2", "kinship"] + [f"jacquard{i}" for i in range(1, 10)] + ["iterations"]
+            cols = ["sample1", "sample2", "kinship"]# + [f"jacquard{i}" for i in range(1, 10)] + ["iterations"]
 
             ngs_df = pd.read_csv(f"{depth_dir}/ngsrelate.tsv", sep='\t')
-            ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2"} | {f"J{i}": f"jacquard{i}" for i in range(1, 10)})
+            ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2"}) # | {f"J{i}": f"jacquard{i}" for i in range(1, 10)}
 
             kes_df = pd.read_csv(f"{depth_dir}/kestrel.tsv", sep='\t')
             # Remove self-analysis since ngsrelate doesn't do that
@@ -73,9 +73,10 @@ def process_reps(base_dir, same_group_pairs):
             ngs_df[["sample1", "sample2"]] = kes_df[["sample1", "sample2"]].to_numpy()
 
             ngs_sub = ngs_df[cols].assign(tool="NgsRelate")
+            king_sub = ngs_df[["sample1", "sample2", "KING"]].rename(columns={"KING": "kinship"}).assign(tool="KING")
             kes_sub = kes_df[cols].assign(tool="Kestrel")
 
-            combined = pd.concat([ngs_sub, kes_sub], ignore_index=True).assign(repetition=rep_dir.name, depth=depth)
+            combined = pd.concat([ngs_sub, king_sub, kes_sub], ignore_index=True).assign(repetition=rep_dir.name, depth=depth)
             gl_dfs.append(combined)
 
             ngs_time = parse_ngsrelate_runtime(f"{depth_dir}/ngsrelate.out")
@@ -269,15 +270,39 @@ def plot_iterations_violin(df, rep_dir):
     plt.tight_layout()
     plt.savefig(f"{rep_dir}/iterations_violin.png", dpi=300)
 
+def plot_kinship_distribution(df, rep_dir):
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    sns.violinplot(
+        data=df,
+        x="depth_str",
+        y="kinship",
+        hue="tool",
+        split=True,
+        inner=None,
+        cut=0,
+        density_norm="count",
+        palette=cb_palette,
+        ax=ax,
+    )
+
+    ax.set_xlabel("Sequencing Depth")
+    ax.set_ylabel("Estimated Kinship")
+    ax.set_title("Kinship Estimates by Depth")
+    ax.legend(title="Tool", frameon=True)
+
+    plt.tight_layout()
+    plt.savefig(f"{rep_dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
+
 
 if __name__ == '__main__':
 
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
-    p.add_argument("pairs", type=str, help="CSV of related pairs")
+    #p.add_argument("pairs", type=str, help="CSV of related pairs")
     args = p.parse_args()
 
-    pairs = pd.read_csv(args.pairs)[["sample1", "sample2"]]
+    #pairs = pd.read_csv(args.pairs)[["sample1", "sample2"]]
 
     gl_df, df_time = process_reps(args.dir, pairs)
 
@@ -295,30 +320,8 @@ if __name__ == '__main__':
     sns.set_theme(style="ticks")
 
     plot_iterations_violin(gl_df, args.dir)
+    plot_kinship_distribution(gl_df, args.dir)
 
-    fig, ax = plt.subplots(figsize=(10, 5))
-
-    sns.boxplot(
-        data=gl_df,
-        x="depth_str",
-        y="kinship",
-        hue="tool",
-        #split=True,
-        #inner="quart",          # draws median and IQR lines inside each half
-        #gap=0.1,                # adds a small visual gap between the two halves
-        #cut=0,                  # prevents KDE tails from extending below 0
-        #density_norm="width",   # keeps violin widths uniform across depths
-        palette=cb_palette,
-        ax=ax,
-    )
-
-    ax.set_xlabel("Sequencing Depth")
-    ax.set_ylabel("Estimated Kinship")
-    ax.set_title("Kinship Estimates by Depth")
-    ax.legend(title="Tool", frameon=True)
-
-    plt.tight_layout()
-    plt.savefig(f"{args.dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
 
     fig, ax = plt.subplots(figsize=(9, 5))
 
@@ -387,45 +390,6 @@ if __name__ == '__main__':
     )
 
     print(summary_by_tool)
-
-    # split
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
-
-# Left: Unrelated background (< 0.05) — checks low-depth false-positive inflation
-    sns.boxplot(
-        data=gl_df[gl_df["kinship"] < 0.05],
-        x="depth_str",
-        y="kinship",
-        hue="tool",
-        palette=cb_palette,
-        fliersize=1.5,
-        ax=axes[0],
-    )
-    axes[0].set_title("Unrelated Background (Kinship < 0.05)")
-    axes[0].set_xlabel("Sequencing Depth")
-    axes[0].set_ylabel("Estimated Kinship")
-
-# Right: Putative relatives (>= 0.05) — mirrored KDEs across depth
-    sns.violinplot(
-        data=gl_df[gl_df["kinship"] >= 0.05],
-        x="depth_str",
-        y="kinship",
-        hue="tool",
-        split=True,
-        inner="quart",
-        cut=0,
-        density_norm="width",
-        palette=cb_palette,
-        ax=axes[1],
-    )
-    for thresh in [0.125, 0.25]:
-        axes[1].axhline(thresh, ls="--", color="#666666", lw=0.9)
-    axes[1].set_title("Putative Relatives (Kinship ≥ 0.05)")
-    axes[1].set_xlabel("Sequencing Depth")
-    axes[1].set_ylabel("Estimated Kinship")
-
-    plt.tight_layout()
-    plt.savefig(f"{args.dir}/kinship_distributions_split.png", dpi=300, bbox_inches="tight")
 
     # depth
     rep0 = sorted(gl_df["repetition"].unique())[0]

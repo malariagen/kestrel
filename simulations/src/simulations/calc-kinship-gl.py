@@ -2,13 +2,19 @@ import argparse
 import gzip
 import hashlib
 import os
-import shutil
 import subprocess
 
+from cyvcf2 import VCF
 import numpy as np
 
 import util
 from util import ResourceTracker
+
+def count_samples(path):
+    vcf = VCF(path)
+    samples = len(vcf.samples)
+    vcf.close()
+    return samples
 
 def extract_freq(infile, outfile):
     print("Extracting frequencies from", infile)
@@ -26,7 +32,7 @@ def extract_samples(infile, outfile, samples_keep, samples_total):
 
     # Shortcut if we keep everything
     if samples_keep == samples_total:
-        shutil.copyfile(infile, outfile)
+        os.rename(infile, outfile)
         return
 
     BYTES_PER_SAMPLE = 3 * 8  # 3 doubles
@@ -35,11 +41,11 @@ def extract_samples(infile, outfile, samples_keep, samples_total):
 
     # Calculating all pairwise coeffs for pairs takes very long and is unnecessary
     # We only care about the family samples
-    with gzip.open(infile, "rb") as fin, gzip.open(outfile, "wb", compresslevel=1) as fout:
+    with gzip.open(infile, "rb") as fin, gzip.open(outfile, "wb") as fout:
         while chunk := fin.read(BLOCK_TOTAL):
             fout.write(chunk[:BLOCK_KEEP])
 
-def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
+def calculate(rep_dir, seed_seq, threads, samples_keep):
 
     rng = np.random.default_rng(seed_seq)
 
@@ -48,8 +54,13 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, samples_total):
     for depth_dir in depth_dirs:
         print(f"Calculating {depth_dir}...")
 
-        seed = rng.integers(low=1, high=2**31)
+        samples_total = count_samples(f"{depth_dir}/GL.vcf.gz")
 
+        # -1 means keep all samples
+        if samples_keep == -1:
+            samples_keep = samples_total
+
+        seed = rng.integers(low=1, high=2**31)
         # https://popgen.dk/angsd/index.php/Allele_Frequencies
         # https://popgen.dk/angsd/index.php/Major_Minor
         # https://popgen.dk/angsd/index.php/Genotype_Likelihoods
@@ -81,9 +92,8 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
     p.add_argument("-s", "--seed", type=int, default=random_seed, help="random seed")
-    p.add_argument("-p", "--threads", type=int, default=os.cpu_count(), help="number of threads to use for simulations")
-    p.add_argument("-k", "--samples-keep", type=int, default=16, help="number of samples to keep for analysis")
-    p.add_argument("-t", "--samples-total", type=int, help="total number of samples")
+    p.add_argument("-t", "--threads", type=int, default=os.cpu_count(), help="number of threads to use for simulations")
+    p.add_argument("-k", "--samples-keep", type=int, default=-1, help="number of samples to keep for analysis")
 
     args = p.parse_args()
 
@@ -97,7 +107,7 @@ if __name__ == '__main__':
 
     with ResourceTracker():
         for (rep_dir, seq) in zip(rep_dirs, seed_seq.spawn(len(rep_dirs))):
-            calculate(rep_dir, seq, args.threads, args.samples_keep, args.samples_total)
+            calculate(rep_dir, seq, args.threads, args.samples_keep)
 
 
 # angsd -vcf-gl AnoGam-2L-GL.vcf.bgz -domajorminor 1 -domaf 1 -doGlf 3 -out sim

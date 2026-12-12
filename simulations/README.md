@@ -46,11 +46,14 @@ Run `download-gaard.ipynb` to download the VCF files. Then
 
 ```
 bcftools concat -Oz -o GAARD.vcf.bgz GAARD-2L.vcf.bgz GAARD-2R.vcf.bgz GAARD-3L.vcf.bgz GAARD-3R.vcf.bgz
-mkdir -p GAARD-100k/0
-python subsample-vcf.py GAARD.vcf.bgz GAARD-100k/0/GT.vcf.bgz 100000 -d 1000
-python simulate-gl.py GAARD-100k --depths=1,5,10,20,30
-python calc-kinship-gl.py GAARD-100k -k 238 -t 238
-python analyze-real.py GAARD-100k gaard_related_pairs.csv
+pv GAARD.vcf.bgz | bcftools view -S gambiae.txt -c 1 -Oz -o gambiae.vcf.bgz -
+pv GAARD.vcf.bgz | bcftools view -S coluzzii.txt -c 1 -Oz -o coluzzii.vcf.bgz -
+mkdir -p GAARD/{gambiae, coluzzii}
+python subsample-vcf.py gambiae.vcf.bgz GAARD/gambiae/GT.vcf.bgz 100000 -d 1000
+python subsample-vcf.py coluzzii.vcf.bgz GAARD/coluzzii/GT.vcf.bgz 100000 -d 1000
+python simulate-gl.py GAARD --depths=1,5,10,20,30
+python calc-kinship-gl.py GAARD
+python analyze-real.py GAARD
 ```
 
 ### HomSap
@@ -65,6 +68,6 @@ python hq-samples.py gnomad.genomes.v3.1.2.hgdp_1kg_subset_sample_meta.tsv.bgz
 mkdir -p gnomAD-100k/0
 python subsample-vcf.py chr1.filtered.vcf.bgz gnomAD-100k/0/GT.vcf.bgz 100000 -d 1000
 python simulate-gl.py gnomAD-100k --depths=1,5,10,20,30
-python calc-kinship-gl.py gnomAD-100k -k 1838 -t 4097
+python calc-kinship-gl.py gnomAD-100k
 python analyze-real.py gnomAD-100k gnomad_related_pairs.csv
 ```
