@@ -13,8 +13,8 @@ orels = ["ofs", "ohs", "ofc", "our"]
 rels = irels + orels
 
 cb_palette = {
-    "True": "#009E73",
-    "NgsRelate": "#E69F00",
+    "True": "#E69F00",
+    "NgsRelate": "#009E73",
     "Kestrel": "#56B4E9",
     "KING": "#CC79A7"
 }
@@ -175,12 +175,14 @@ def plot_kinship(df):
         x="depth_str",
         y="kinship",
         hue="Tool",
-        hue_order=["True", "Kestrel", "NgsRelate", "KING"],
+        hue_order=["True", "NgsRelate", "Kestrel", "KING"],
         palette=cb_palette,
         col="rel",
         col_order=rel_labels.values(),
         col_wrap=4,
-        kind="box",
+        kind="violin",
+        inner=None,
+        cut=0,
         height=3.5,
         aspect=1.2
     )
@@ -190,10 +192,11 @@ def plot_kinship(df):
         ax.axhline(
             y=expected_kinship[rel_key],
             color="#B22222",
+            #color="#D55E00",
             #color="black",
             linestyle="--",
             linewidth=1.5,
-            #alpha=0.8,
+            alpha=0.8,
         )
 
     g.set_axis_labels("Sequencing Depth", "Kinship")
