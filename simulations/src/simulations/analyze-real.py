@@ -320,18 +320,24 @@ def plot_iterations_strip(df, rep_dir):
     plt.tight_layout()
     plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
 
+from matplotlib.scale import SymmetricalLogTransform
+from matplotlib.ticker import SymmetricalLogLocator
+
 def plot_kinship_distribution(df, rep_dir):
     fig, ax = plt.subplots(figsize=(10, 5))
 
-    sns.violinplot(
+    sns.boxenplot(
+    #sns.violinplot(
         data=df,
         x="depth_str",
         y="kinship",
         hue="tool",
+        #width_method="linear",
+        #k_depth="full",
         #split=True,
-        inner=None,
-        cut=0,
-        density_norm="width",
+        #inner=None,
+        #cut=0,
+        #density_norm="width",
         palette=cb_palette,
         ax=ax,
     )

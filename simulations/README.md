@@ -48,10 +48,11 @@ Run `download-gaard.ipynb` to download the VCF files. Then
 bcftools concat -Oz -o GAARD.vcf.bgz GAARD-2L.vcf.bgz GAARD-2R.vcf.bgz GAARD-3L.vcf.bgz GAARD-3R.vcf.bgz
 pv GAARD.vcf.bgz | bcftools view -S gambiae.txt -c 1 -Oz -o gambiae.vcf.bgz -
 pv GAARD.vcf.bgz | bcftools view -S coluzzii.txt -c 1 -Oz -o coluzzii.vcf.bgz -
-mkdir -p GAARD/{gambiae, coluzzii}
+mkdir -p GAARD/{gambiae,coluzzii}
 python subsample-vcf.py gambiae.vcf.bgz GAARD/gambiae/GT.vcf.bgz 100000 -d 1000
 python subsample-vcf.py coluzzii.vcf.bgz GAARD/coluzzii/GT.vcf.bgz 100000 -d 1000
 python simulate-gl.py GAARD --depths=1,5,10,20,30
+python calc-kinship-gt.py GAARD
 python calc-kinship-gl.py GAARD
 python analyze-real.py GAARD
 ```
