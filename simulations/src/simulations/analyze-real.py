@@ -60,7 +60,7 @@ def process_reps(base_dir):
             depth = int(depth_dir.name.rstrip("x"))
 
             ngs_df = pd.read_csv(f"{depth_dir}/ngsrelate.tsv", sep='\t')
-            ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2"}) # | {f"J{i}": f"jacquard{i}" for i in range(1, 10)}
+            ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2", "Fa": "inbreeding1", "Fb": "inbreeding2"}) # | {f"J{i}": f"jacquard{i}" for i in range(1, 10)}
 
             kes_df = pd.read_csv(f"{depth_dir}/kestrel.tsv", sep='\t')
             # Remove self-analysis since ngsrelate doesn't do that
@@ -71,9 +71,9 @@ def process_reps(base_dir):
             # Overwrite the ngsrelate names with the kestrel ones, since those match the VCF
             ngs_df[["sample1", "sample2"]] = kes_df[["sample1", "sample2"]].to_numpy()
 
-            cols = ["sample1", "sample2", "kinship", "iterations"]# + [f"jacquard{i}" for i in range(1, 10)] + ["iterations"]
+            cols = ["sample1", "sample2", "kinship", "inbreeding1", "inbreeding2", "iterations"]# + [f"jacquard{i}" for i in range(1, 10)] + ["iterations"]
             ngs_sub = ngs_df[cols].assign(tool="NgsRelate")
-            king_sub = ngs_df[["sample1", "sample2", "iterations", "KING"]].rename(columns={"KING": "kinship"}).assign(tool="KING")
+            king_sub = ngs_df[["sample1", "sample2", "iterations", "KING"]].rename(columns={"KING": "kinship"}).assign(tool="KING", inbreeding1=0.0, inbreeding2=0.0)
             kes_sub = kes_df[cols].assign(tool="Kestrel")
 
             combined = pd.concat([ngs_sub, king_sub, kes_sub], ignore_index=True).assign(repetition=rep_dir.name, depth=depth)
@@ -100,58 +100,6 @@ def process_reps(base_dir):
 
     return gl_df, pd.DataFrame(records)
 
-def plot_kinship_graph(gt_df, min_kin):
-
-    rel_df = gt_df[gt_df["kinship"] >= min_kin].drop_duplicates(subset=["sample1", "sample2"])
-
-    print(len(rel_df))
-
-    graph = nx.from_pandas_edgelist(rel_df, source="sample1", target="sample2", edge_attr="kinship")
-
-    nodes_to_keep = [node for comp in nx.connected_components(graph) if len(comp) >= 3 for node in comp]
-    graph = graph.subgraph(nodes_to_keep).copy()
-    #pos = nx.nx_agraph.pygraphviz_layout(graph, prog="neato", args="-Goverlap=false")
-    pos = nx.nx_agraph.pygraphviz_layout(graph, prog="neato", args="-Gpackmode=node -Gsep=+5")
-
-    fig, ax = plt.subplots(figsize=(10, 8))
-
-# Scale line thickness by kinship (e.g., 0.25 vs 0.50)
-    edge_widths = [graph[u][v]["kinship"] * 6 for u, v in graph.edges()]
-
-    nx.draw_networkx_nodes(
-        graph,
-        pos,
-        node_size=100,
-        node_color="#56B4E9",
-        edgecolors="black",
-        linewidths=1.0,
-        ax=ax,
-    )
-    nx.draw_networkx_edges(
-        graph,
-        pos,
-        width=edge_widths,
-        edge_color="#555555",
-        alpha=0.8,
-        ax=ax,
-    )
-    #nx.draw_networkx_labels(
-        #graph,
-        #pos,
-        #font_size=8,
-        #font_weight="bold",
-        #ax=ax,
-    #)
-
-    #edge_labels = {(u, v): f"{d['kinship']:.2f}" for u, v, d in graph.edges(data=True)}
-    #nx.draw_networkx_edge_labels(graph, pos, font_size=7, ax=ax)
-
-    ax.set_title(f"Hard-called GT Relatedness Network (Kinship ≥ {min_kin})")
-    ax.axis("off")
-
-    plt.tight_layout()
-    plt.savefig(f"kinship_network_{min_kin}.png", dpi=300, bbox_inches="tight")
-
 def plot_pairwise_concordance(gl_df, dir):
     piv = gl_df.pivot(
         index=["repetition", "depth", "depth_str", "sample1", "sample2"],
@@ -175,6 +123,86 @@ def plot_pairwise_concordance(gl_df, dir):
     fig.suptitle("Pairwise Kinship Concordance Across Sequencing Depths", y=1.02)
     plt.tight_layout()
     plt.savefig(f"{dir}/concordance_by_depth.png", dpi=300, bbox_inches="tight")
+
+def plot_kestrel_vs_king(gl_df, dir):
+    piv = gl_df.pivot(
+        index=["repetition", "depth", "depth_str", "sample1", "sample2"],
+        columns="tool",
+        values="kinship",
+    ).reset_index()
+
+    # Attach pair-mean inbreeding F_bar = (F_1 + F_2) / 2 from Kestrel's estimates
+    kes_inb = (
+        gl_df[gl_df["tool"] == "Kestrel"][["repetition", "depth", "sample1", "sample2", "inbreeding1", "inbreeding2"]]
+        .assign(mean_inbreeding=lambda df: 0.5 * (df["inbreeding1"] + df["inbreeding2"]))
+    )
+    piv = piv.merge(
+        kes_inb[["repetition", "depth", "sample1", "sample2", "mean_inbreeding"]],
+        on=["repetition", "depth", "sample1", "sample2"],
+        how="left",
+    )
+
+    depths = sorted(gl_df["depth"].unique())
+    norm = plt.Normalize(vmin=0.0, vmax=0.25)
+
+    for species, sp_piv in piv.groupby("repetition", sort=True):
+        fig, axes = plt.subplots(
+            1, len(depths),
+            figsize=(3.4 * len(depths) + 0.8, 3.6),
+            sharex=True,
+            sharey=True,
+            constrained_layout=True,
+        )
+        if len(depths) == 1:
+            axes = [axes]
+
+        x_min = min(-0.2, sp_piv["KING"].min() - 0.03)
+        x_grid = np.linspace(x_min, 0.55, 200)
+
+        sc = None
+        for ax, d in zip(axes, depths):
+            # Sort ascending so inbred pairs render on top of the dense outbred cluster
+            sub = sp_piv[sp_piv["depth"] == d].sort_values("mean_inbreeding", ascending=True)
+
+            ax.axhline(0, color="#E0E0E0", lw=0.8, zorder=0)
+            ax.axvline(0, color="#E0E0E0", lw=0.8, zorder=0)
+
+            # Theoretical iso-inbreeding contours: phi_Kestrel = F_bar + (1 - F_bar) * phi_KING
+            #for f_ref in (0.05, 0.15, 0.25):
+                #y_grid = f_ref + (1.0 - f_ref) * x_grid
+                #mask = y_grid >= 0
+                #ax.plot(x_grid[mask], y_grid[mask], ls=":", color="#888888", lw=0.9, alpha=0.7, zorder=1)
+
+            # Outbred identity line (F_bar = 0)
+            ax.plot([0, 0.55], [0, 0.55], ls="--", color="#333333", lw=1.1, zorder=2, label=r"$y = x$ ($\bar{F}=0$)")
+
+            sc = ax.scatter(
+                sub["KING"],
+                sub["Kestrel"],
+                c=sub["mean_inbreeding"],
+                cmap="viridis",
+                #norm=norm,
+                alpha=0.65,
+                s=16,
+                edgecolors="none",
+                rasterized=True,
+                zorder=3,
+            )
+
+            ax.set_title(f"{d}x")
+            ax.set_xlabel("KING Kinship")
+            ax.set_xlim(x_min, 0.55)
+            ax.set_ylim(-0.02, 0.55)
+
+        axes[0].set_ylabel("Kestrel Kinship")
+        axes[0].legend(loc="upper left", frameon=True, fontsize=8)
+
+        cbar = fig.colorbar(sc, ax=axes, shrink=0.88, pad=0.02, extend="max")
+        cbar.set_label(r"Mean Inbreeding ($\bar{F}$)")
+
+        fig.suptitle(f"Kestrel vs. KING Kinship by Depth — An. {species}", fontsize=12)
+        plt.savefig(f"{dir}/kestrel_vs_king_{species}.png", dpi=300, bbox_inches="tight")
+        plt.close(fig)
 
 def print_kinship_err(gt_df, gl_df, min_kin):
 # 1. Filter GT pairs with kinship >= 0.2
@@ -320,44 +348,11 @@ def plot_iterations_strip(df, rep_dir):
     plt.tight_layout()
     plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
 
-from matplotlib.scale import SymmetricalLogTransform
-from matplotlib.ticker import SymmetricalLogLocator
-
-def plot_kinship_distribution(df, rep_dir):
-    fig, ax = plt.subplots(figsize=(10, 5))
-
-    sns.boxenplot(
-    #sns.violinplot(
-        data=df,
-        x="depth_str",
-        y="kinship",
-        hue="tool",
-        #width_method="linear",
-        #k_depth="full",
-        #split=True,
-        #inner=None,
-        #cut=0,
-        #density_norm="width",
-        palette=cb_palette,
-        ax=ax,
-    )
-
-    ax.set_xlabel("Sequencing Depth")
-    ax.set_ylabel("Estimated Kinship")
-    ax.set_title("Kinship Estimates by Depth")
-    ax.legend(title="Tool", frameon=True)
-
-    plt.tight_layout()
-    plt.savefig(f"{rep_dir}/kinship_distribution.png", dpi=300, bbox_inches="tight")
-
 if __name__ == '__main__':
 
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
-    #p.add_argument("pairs", type=str, help="CSV of related pairs")
     args = p.parse_args()
-
-    #pairs = pd.read_csv(args.pairs)[["sample1", "sample2"]]
 
     gl_df, df_time = process_reps(args.dir)
 
@@ -371,12 +366,13 @@ if __name__ == '__main__':
     #plot_kinship_graph(gt_df, 0.2)
     #print_kinship_err(gt_df, df, 0.2)
     plot_pairwise_concordance(gl_df, args.dir)
+    plot_kestrel_vs_king(gl_df, args.dir)
 
     sns.set_theme(style="ticks")
 
     plot_iterations_violin(gl_df, args.dir)
     plot_iterations_strip(gl_df, args.dir)
-    plot_kinship_distribution(gl_df, args.dir)
+    #plot_kinship_distribution(gl_df, args.dir)
 
     summary_by_tool = (
         #df.groupby(["depth", "tool"], observed=True)["iterations"]
@@ -387,36 +383,3 @@ if __name__ == '__main__':
 
     print(summary_by_tool)
 
-    # depth
-    rep0 = sorted(gl_df["repetition"].unique())[0]
-    traj_df = gl_df[gl_df["repetition"] == rep0].copy()
-    traj_df["pair_id"] = traj_df["sample1"] + "_" + traj_df["sample2"]
-
-    unique_pairs = traj_df["pair_id"].drop_duplicates()
-    sampled_pairs = unique_pairs.sample(
-        n=min(50, len(unique_pairs)), random_state=42
-    )
-    traj_df = traj_df[traj_df["pair_id"].isin(sampled_pairs)]
-
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
-    for ax, tool in zip(axes, ["Kestrel", "NgsRelate"]):
-        sub = traj_df[traj_df["tool"] == tool]
-        sns.lineplot(
-            data=sub,
-            x="depth_str",
-            y="kinship",
-            units="pair_id",
-            estimator=None,
-            color=cb_palette[tool],
-            alpha=0.6,
-            lw=1.3,
-            marker="o",
-            markersize=4,
-            ax=ax,
-        )
-        ax.set_title(f"{tool} Pair Trajectories Across Sequencing Depths")
-        ax.set_xlabel("Sequencing Depth")
-        ax.set_ylabel("Estimated Kinship")
-
-    plt.tight_layout()
-    plt.savefig(f"{args.dir}/kinship_trajectories.png", dpi=300, bbox_inches="tight")

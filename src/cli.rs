@@ -135,6 +135,8 @@ fn write_output(ofile: PathBuf, samples: &[String], outputs: &[Vec<Output>]) -> 
         "sample1",
         "sample2",
         "kinship",
+        "inbreeding1",
+        "inbreeding2",
         "jacquard1",
         "jacquard2",
         "jacquard3",
@@ -150,32 +152,35 @@ fn write_output(ofile: PathBuf, samples: &[String], outputs: &[Vec<Output>]) -> 
     ])?;
 
     let kinship_vec = [1.0, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5, 0.25, 0.0];
+    let inbreeding1_vec = [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    let inbreeding2_vec = [1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0];
 
     for out in outputs.iter().flatten() {
-        let sample1 = &samples[out.x];
-        let sample2 = &samples[out.y];
+        let sample1 = samples[out.x].to_string();
+        let sample2 = samples[out.y].to_string();
 
         // The trailing digits are not statistically significant, and f32 saves file space
-        let delta1 = out.jacquard[0] as f32;
-        let delta2 = out.jacquard[1] as f32;
-        let delta3 = out.jacquard[2] as f32;
-        let delta4 = out.jacquard[3] as f32;
-        let delta5 = out.jacquard[4] as f32;
-        let delta6 = out.jacquard[5] as f32;
-        let delta7 = out.jacquard[6] as f32;
-        let delta8 = out.jacquard[7] as f32;
-        let delta9 = out.jacquard[8] as f32;
+        let delta1 = (out.jacquard[0] as f32).to_string();
+        let delta2 = (out.jacquard[1] as f32).to_string();
+        let delta3 = (out.jacquard[2] as f32).to_string();
+        let delta4 = (out.jacquard[3] as f32).to_string();
+        let delta5 = (out.jacquard[4] as f32).to_string();
+        let delta6 = (out.jacquard[5] as f32).to_string();
+        let delta7 = (out.jacquard[6] as f32).to_string();
+        let delta8 = (out.jacquard[7] as f32).to_string();
+        let delta9 = (out.jacquard[8] as f32).to_string();
 
-        let kinship = dot(&out.jacquard, &kinship_vec) as f32;
+        let kinship = (dot(&out.jacquard, &kinship_vec) as f32).to_string();
+        let inbreeding1 = (dot(&out.jacquard, &inbreeding1_vec) as f32).to_string();
+        let inbreeding2 = (dot(&out.jacquard, &inbreeding2_vec) as f32).to_string();
 
-        let iterations = out.iters;
-        let objective = out.obj as f32;
-        let condition = out.cond.log10() as f32;
+        let iterations = out.iters.to_string();
+        let objective = (out.obj as f32).to_string();
+        let condition = (out.cond.log10() as f32).to_string();
 
-        writer.serialize((
-            sample1, sample2, kinship, delta1, delta2, delta3, delta4, delta5, delta6, delta7, delta8, delta9,
-            iterations, objective, condition,
-        ))?;
+        let record = [sample1, sample2, kinship, inbreeding1, inbreeding2, delta1, delta2, delta3, delta4, delta5, delta6, delta7, delta8, delta9, iterations, objective, condition];
+
+        writer.write_record(record)?;
     }
 
     writer.flush()?;

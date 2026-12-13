@@ -66,19 +66,19 @@ def calculate(rep_dir, seed_seq, threads, samples_keep):
         # https://popgen.dk/angsd/index.php/Genotype_Likelihoods
         angsd = ["angsd", "-vcf-gl", f"{depth_dir}/GL.vcf.gz", "-P", f"{threads}", "-nInd", f"{samples_total}", "-doMajorMinor", "1", "-doMaf", "1", "-doGlf", "3", "-out", f"{depth_dir}/GL-angsd"]
         print(" ".join(angsd))
-        subprocess.run(angsd, check=True, text=True, capture_output=True)
+        #subprocess.run(angsd, check=True, text=True, capture_output=True)
 
-        extract_freq(f"{depth_dir}/GL-angsd.mafs.gz", f"{depth_dir}/angsd-freq.txt")
-        extract_samples(f"{depth_dir}/GL-angsd.glf.gz", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", samples_keep, samples_total)
+        #extract_freq(f"{depth_dir}/GL-angsd.mafs.gz", f"{depth_dir}/angsd-freq.txt")
+        #extract_samples(f"{depth_dir}/GL-angsd.glf.gz", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", samples_keep, samples_total)
 
         seed = rng.integers(low=1, high=2**31)
         ngsrelate = ["ngsRelate", "-g", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", "-n", f"{samples_keep}", "-f", f"{depth_dir}/angsd-freq.txt", "-O", f"{depth_dir}/ngsrelate.tsv", "-l", "0.01", "-r", str(seed), "-p", f"{threads}"]
         ngs_cmd = " ".join(ngsrelate)
         print(ngs_cmd)
-        with open(f"{depth_dir}/ngsrelate.out", "w") as f:
-            f.write(ngs_cmd + "\n")
-            f.flush()
-            subprocess.run(ngsrelate, check=True, stdout=f, stderr=f)
+        #with open(f"{depth_dir}/ngsrelate.out", "w") as f:
+        #    f.write(ngs_cmd + "\n")
+        #    f.flush()
+        #    subprocess.run(ngsrelate, check=True, stdout=f, stderr=f)
 
         kestrel = ["kestrel", "-s", f"{samples_keep}", "-m", "0.01", "-t", f"{threads}", "-f", "GL", f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
         print(" ".join(kestrel))
