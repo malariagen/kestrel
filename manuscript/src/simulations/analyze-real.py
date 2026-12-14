@@ -102,10 +102,10 @@ def process_reps(base_dir):
                 "time": ngs_time
             })
 
-    gt_df = pd.concat(gt_dfs, ignore_index=True)
+    #gt_df = pd.concat(gt_dfs, ignore_index=True)
     gl_df = pd.concat(gl_dfs, ignore_index=True)
 
-    return gt_df, gl_df, pd.DataFrame(records)
+    return gl_df, pd.DataFrame(records)
 
 def plot_pairwise_concordance(gl_df, dir):
     piv = gl_df.pivot(
@@ -212,6 +212,7 @@ def plot_kestrel_vs_king(gl_df, dir):
 
         #fig.suptitle(f"Kestrel vs. KING Kinship by Depth — An. {species}", fontsize=12)
         plt.savefig(f"{dir}/kestrel_vs_king_{species}.png", dpi=300, bbox_inches="tight")
+        plt.savefig(f"{dir}/kestrel_vs_king_{species}.svg")
         plt.close(fig)
 
 def print_kinship_err(gt_df, gl_df):
@@ -413,7 +414,7 @@ if __name__ == '__main__':
     p.add_argument("dir", type=str, help="VCF file directory")
     args = p.parse_args()
 
-    gt_df, gl_df, df_time = process_reps(args.dir)
+    gl_df, df_time = process_reps(args.dir)
 
     gl_df = gl_df.sort_values(by="depth")
     gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
