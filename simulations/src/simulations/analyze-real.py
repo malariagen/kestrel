@@ -120,7 +120,7 @@ def plot_pairwise_concordance(gl_df, dir):
         ax.set_ylim(-0.02, 0.55)
 
     axes[0].set_ylabel("Kestrel Kinship")
-    fig.suptitle("Pairwise Kinship Concordance Across Sequencing Depths", y=1.02)
+    #fig.suptitle("Pairwise Kinship Concordance Across Sequencing Depths", y=1.02)
     plt.tight_layout()
     plt.savefig(f"{dir}/concordance_by_depth.png", dpi=300, bbox_inches="tight")
 
@@ -143,7 +143,20 @@ def plot_kestrel_vs_king(gl_df, dir):
     )
 
     depths = sorted(gl_df["depth"].unique())
-    norm = plt.Normalize(vmin=0.0, vmax=0.25)
+    #norm = plt.Normalize(vmin=0.0, vmax=0.25)
+
+    pad = 0.05
+    x_min = min(-pad, piv["KING"].min() - pad)
+    x_max = piv["KING"].max() + pad
+    y_min = -0.02
+    y_max = piv["Kestrel"].max() + pad
+    diag_max = min(x_max, y_max)
+
+    norm = plt.Normalize(
+        vmin=0.0,
+        vmax=piv["mean_inbreeding"].max(),
+    )
+    x_grid = np.linspace(x_min, x_max, 200)
 
     for species, sp_piv in piv.groupby("repetition", sort=True):
         fig, axes = plt.subplots(
@@ -156,9 +169,6 @@ def plot_kestrel_vs_king(gl_df, dir):
         if len(depths) == 1:
             axes = [axes]
 
-        x_min = min(-0.2, sp_piv["KING"].min() - 0.03)
-        x_grid = np.linspace(x_min, 0.55, 200)
-
         sc = None
         for ax, d in zip(axes, depths):
             # Sort ascending so inbred pairs render on top of the dense outbred cluster
@@ -167,21 +177,15 @@ def plot_kestrel_vs_king(gl_df, dir):
             ax.axhline(0, color="#E0E0E0", lw=0.8, zorder=0)
             ax.axvline(0, color="#E0E0E0", lw=0.8, zorder=0)
 
-            # Theoretical iso-inbreeding contours: phi_Kestrel = F_bar + (1 - F_bar) * phi_KING
-            #for f_ref in (0.05, 0.15, 0.25):
-                #y_grid = f_ref + (1.0 - f_ref) * x_grid
-                #mask = y_grid >= 0
-                #ax.plot(x_grid[mask], y_grid[mask], ls=":", color="#888888", lw=0.9, alpha=0.7, zorder=1)
-
             # Outbred identity line (F_bar = 0)
-            ax.plot([0, 0.55], [0, 0.55], ls="--", color="#333333", lw=1.1, zorder=2, label=r"$y = x$ ($\bar{F}=0$)")
+            ax.plot([0, diag_max], [0, diag_max], ls="--", color="#333333", lw=1.1, zorder=2, label=r"$y = x$")
 
             sc = ax.scatter(
                 sub["KING"],
                 sub["Kestrel"],
                 c=sub["mean_inbreeding"],
                 cmap="viridis",
-                #norm=norm,
+                norm=norm,
                 alpha=0.65,
                 s=16,
                 edgecolors="none",
@@ -191,16 +195,16 @@ def plot_kestrel_vs_king(gl_df, dir):
 
             ax.set_title(f"{d}x")
             ax.set_xlabel("KING Kinship")
-            ax.set_xlim(x_min, 0.55)
-            ax.set_ylim(-0.02, 0.55)
+            ax.set_xlim(x_min, x_max)
+            ax.set_ylim(y_min, y_max)
 
         axes[0].set_ylabel("Kestrel Kinship")
         axes[0].legend(loc="upper left", frameon=True, fontsize=8)
 
-        cbar = fig.colorbar(sc, ax=axes, shrink=0.88, pad=0.02, extend="max")
-        cbar.set_label(r"Mean Inbreeding ($\bar{F}$)")
+        cbar = fig.colorbar(sc, ax=axes, shrink=0.88, pad=0.02)
+        cbar.set_label(r"Mean Inbreeding")
 
-        fig.suptitle(f"Kestrel vs. KING Kinship by Depth — An. {species}", fontsize=12)
+        #fig.suptitle(f"Kestrel vs. KING Kinship by Depth — An. {species}", fontsize=12)
         plt.savefig(f"{dir}/kestrel_vs_king_{species}.png", dpi=300, bbox_inches="tight")
         plt.close(fig)
 
@@ -247,6 +251,7 @@ def plot_iterations_violin(df, rep_dir):
         x="depth_str",
         y="iterations",
         hue="tool",
+        hue_order=["NgsRelate", "Kestrel"],
         split=True,
         inner=None,
         gap=0.2,
@@ -257,7 +262,8 @@ def plot_iterations_violin(df, rep_dir):
         ax=ax,
     )
 
-    ax.set_ylim(1, 22000)
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda y, _: f"{int(y):,}"))
+    #ax.set_ylim(1, 22000)
 
     ax.axhline(100, color="#B22222", linestyle="--", linewidth=1.2, zorder=1)
     ax.text(
@@ -281,11 +287,13 @@ def plot_iterations_violin(df, rep_dir):
 
     ax.set_xlabel("Sequencing Depth")
     ax.set_ylabel("Iterations")
-    ax.set_title("Iterations to Convergence by Depth")
-    ax.legend(title="Tool")
+    #ax.set_title("Iterations to Convergence by Depth")
+    ax.legend(title="Tool", loc="upper center")
 
     plt.tight_layout()
     plt.savefig(f"{rep_dir}/iterations_violin.png", dpi=300)
+    plt.savefig(f"{rep_dir}/iterations_violin.svg")
+    plt.savefig(f"{rep_dir}/iterations_violin.pdf")
 
 def plot_iterations_strip(df, rep_dir):
 
@@ -343,7 +351,7 @@ def plot_iterations_strip(df, rep_dir):
 
     ax.set_xlabel("Sequencing Depth")
     ax.set_ylabel("Iterations")
-    ax.set_title("Iterations to Convergence by Depth")
+    #ax.set_title("Iterations to Convergence by Depth")
 
     plt.tight_layout()
     plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
@@ -359,7 +367,14 @@ if __name__ == '__main__':
     gl_df = gl_df.sort_values(by="depth")
     gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
 
-    print(df_time)
+    total_time = df_time.groupby(["depth", "tool"], as_index=False)["time"].sum()
+    kestrel_by_depth = (
+        total_time.loc[total_time["tool"] == "Kestrel"]
+        .set_index("depth")["time"]
+    )
+    total_time["ratio"] = total_time["time"] / total_time["depth"].map(kestrel_by_depth)
+
+    print(total_time)
 
     sns.set_theme(style="ticks")
 
@@ -368,14 +383,11 @@ if __name__ == '__main__':
     plot_pairwise_concordance(gl_df, args.dir)
     plot_kestrel_vs_king(gl_df, args.dir)
 
-    sns.set_theme(style="ticks")
-
     plot_iterations_violin(gl_df, args.dir)
     plot_iterations_strip(gl_df, args.dir)
     #plot_kinship_distribution(gl_df, args.dir)
 
     summary_by_tool = (
-        #df.groupby(["depth", "tool"], observed=True)["iterations"]
         gl_df.groupby(["tool"], observed=True)["iterations"]
         .agg(["min", "mean", "median", "max"])
         .reset_index()

@@ -40,7 +40,7 @@ python analyze-sim.py HomSap
 
 ## Real Data
 
-### AnoGam
+### GAARD
 
 Run `download-gaard.ipynb` to download the VCF files. Then
 
@@ -57,7 +57,7 @@ python calc-kinship-gl.py GAARD
 python analyze-real.py GAARD
 ```
 
-### HomSap
+### gnomAD
 
 A very helpful explanation of the gnomAD release can be found [here](https://gnomad.broadinstitute.org/news/2021-10-gnomad-v3-1-2-minor-release/).
 
@@ -66,9 +66,12 @@ Download the [sample metadata](https://storage.googleapis.com/gcp-public-data--g
 ```
 python hq-samples.py gnomad.genomes.v3.1.2.hgdp_1kg_subset_sample_meta.tsv.bgz
 ./filter-gnomad.sh gnomad.genomes.v3.1.2.hgdp_tgp.chr1.vcf.bgz chr1.filtered.vcf.bgz
-mkdir -p gnomAD-100k/0
-python subsample-vcf.py chr1.filtered.vcf.bgz gnomAD-100k/0/GT.vcf.bgz 100000 -d 1000
-python simulate-gl.py gnomAD-100k --depths=1,5,10,20,30
-python calc-kinship-gl.py gnomAD-100k
-python analyze-real.py gnomAD-100k gnomad_related_pairs.csv
+pv chr1.filtered.vcf.bgz | bcftools view -S CEU.txt -c 1 -Oz -o CEU.vcf.bgz -
+pv chr1.filtered.vcf.bgz | bcftools view -S PJL.txt -c 1 -Oz -o PJL.vcf.bgz -
+mkdir -p gnomAD/{CEU,PJL}
+python subsample-vcf.py CEU.vcf.bgz gnomAD/CEU/GT.vcf.bgz 100000 -d 1000
+python subsample-vcf.py PJL.vcf.bgz gnomAD/PJL/GT.vcf.bgz 100000 -d 1000
+python simulate-gl.py gnomAD --depths=1,5,10,20,30
+python calc-kinship-gl.py gnomAD -t 20
+python analyze-real.py gnomAD
 ```
