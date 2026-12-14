@@ -1,7 +1,7 @@
 import argparse
 import gzip
+import hashlib
 import os
-import shutil
 import subprocess
 
 import numpy as np
@@ -24,7 +24,8 @@ def calculate(rep_dir, seed_seq, threads):
         f.flush()
         subprocess.run(ngsrelate, check=True, stdout=f, stderr=f)
 
-    kestrel = ["kestrel", "-m", "0.01", "-t", f"{threads}", "-f", "GT", f"{rep_dir}/GT.vcf.bgz", f"{rep_dir}/kestrel.tsv"]
+    # Must build the gt-sqp branch for this to work
+    kestrel = ["kestrel-gt-sqp", "-m", "0.01", "-t", f"{threads}", "-f", "GT", f"{rep_dir}/GT.vcf.bgz", f"{rep_dir}/kestrel.tsv"]
     print(" ".join(kestrel))
     with open(f"{rep_dir}/kestrel.out", "w") as f:
         subprocess.run(kestrel, check=True, stdout=f, stderr=f)
@@ -40,8 +41,11 @@ if __name__ == '__main__':
 
     args = p.parse_args()
 
+    digest = hashlib.shake_128(args.dir.encode("utf-8")).digest(16)
+    context_seed = int.from_bytes(digest)
+
     # https://numpy.org/doc/stable/reference/random/parallel.html#seedsequence-spawning
-    seed_seq = np.random.SeedSequence(args.seed)
+    seed_seq = np.random.SeedSequence([context_seed, args.seed])
 
     rep_dirs = util.list_dirs(args.dir)
 

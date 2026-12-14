@@ -3,7 +3,6 @@ import argparse
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 import matplotlib.markers as markers
-import networkx as nx
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -52,9 +51,16 @@ def process_reps(base_dir):
     rep_dirs = util.list_dirs(base_dir)
 
     gl_dfs = []
+    gt_dfs = []
     records = []
 
     for rep_dir in rep_dirs:
+        #kes_gt = pd.read_csv(f"{rep_dir}/kestrel.tsv", sep='\t')
+        # Remove self-analysis since ngsrelate doesn't do that
+        #kes_gt = kes_gt[kes_gt['sample1'] != kes_gt['sample2']]
+        #kes_gt = kes_gt.assign(tool="Kestrel", repetition=rep_dir.name)
+        #gt_dfs.append(kes_gt)
+
         depth_dirs = util.list_dirs(rep_dir)
         for depth_dir in depth_dirs:
             depth = int(depth_dir.name.rstrip("x"))
@@ -96,9 +102,10 @@ def process_reps(base_dir):
                 "time": ngs_time
             })
 
+    gt_df = pd.concat(gt_dfs, ignore_index=True)
     gl_df = pd.concat(gl_dfs, ignore_index=True)
 
-    return gl_df, pd.DataFrame(records)
+    return gt_df, gl_df, pd.DataFrame(records)
 
 def plot_pairwise_concordance(gl_df, dir):
     piv = gl_df.pivot(
@@ -143,7 +150,6 @@ def plot_kestrel_vs_king(gl_df, dir):
     )
 
     depths = sorted(gl_df["depth"].unique())
-    #norm = plt.Normalize(vmin=0.0, vmax=0.25)
 
     pad = 0.05
     x_min = min(-pad, piv["KING"].min() - pad)
@@ -208,10 +214,10 @@ def plot_kestrel_vs_king(gl_df, dir):
         plt.savefig(f"{dir}/kestrel_vs_king_{species}.png", dpi=300, bbox_inches="tight")
         plt.close(fig)
 
-def print_kinship_err(gt_df, gl_df, min_kin):
+def print_kinship_err(gt_df, gl_df):
 # 1. Filter GT pairs with kinship >= 0.2
     gt_rel = (
-        gt_df[gt_df["kinship"] >= min_kin][["repetition", "sample1", "sample2", "kinship"]]
+        gt_df[["repetition", "sample1", "sample2", "kinship"]]
         .rename(columns={"kinship": "kinship_gt"})
     )
 
@@ -356,13 +362,58 @@ def plot_iterations_strip(df, rep_dir):
     plt.tight_layout()
     plt.savefig(f"{args.dir}/iterations_strip.png", dpi=300)
 
+def plot_kinship_error_violin(gt_df, gl_df, dir, min_gt_kinship=None):
+    gt_sub = (
+        gt_df[["repetition", "sample1", "sample2", "kinship"]]
+        .rename(columns={"kinship": "kinship_gt"})
+    )
+    if min_gt_kinship is not None:
+        gt_sub = gt_sub[gt_sub["kinship_gt"] >= min_gt_kinship]
+
+    kes_gl = gl_df[gl_df["tool"] == "Kestrel"] if "tool" in gl_df.columns else gl_df
+    merged = kes_gl.merge(gt_sub, on=["repetition", "sample1", "sample2"], how="inner")
+    merged["kinship_diff"] = merged["kinship"] - merged["kinship_gt"]
+
+    if "depth_str" not in merged.columns:
+        merged["depth_str"] = merged["depth"].astype(str) + "x"
+
+    depth_order = [f"{d}x" for d in sorted(merged["depth"].unique())]
+    rep_order = sorted(merged["repetition"].unique())
+
+    fig, ax = plt.subplots(figsize=(7.5, 4.5), constrained_layout=True)
+
+    ax.axhline(0, color="#333333", linestyle="--", linewidth=1.0, zorder=1)
+
+    sns.violinplot(
+        data=merged,
+        x="depth_str",
+        y="kinship_diff",
+        order=depth_order,
+        hue="repetition",
+        hue_order=rep_order,
+        split=True,
+        inner=None,
+        cut=0,
+        density_norm="width",
+        ax=ax,
+    )
+
+    ax.set_xlabel("Sequencing Depth")
+    ax.set_ylabel("Kestrel Kinship Error (GL − GT)")
+    ax.legend(title="Repetition", loc="lower left", frameon=True)
+
+    plt.savefig(f"{dir}/kestrel_kinship_error_violin.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{dir}/kestrel_kinship_error_violin.svg", bbox_inches="tight")
+    plt.savefig(f"{dir}/kestrel_kinship_error_violin.pdf", bbox_inches="tight")
+    plt.close(fig)
+
 if __name__ == '__main__':
 
     p = argparse.ArgumentParser()
     p.add_argument("dir", type=str, help="VCF file directory")
     args = p.parse_args()
 
-    gl_df, df_time = process_reps(args.dir)
+    gt_df, gl_df, df_time = process_reps(args.dir)
 
     gl_df = gl_df.sort_values(by="depth")
     gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
@@ -378,13 +429,12 @@ if __name__ == '__main__':
 
     sns.set_theme(style="ticks")
 
-    #plot_kinship_graph(gt_df, 0.2)
-    #print_kinship_err(gt_df, df, 0.2)
     plot_pairwise_concordance(gl_df, args.dir)
     plot_kestrel_vs_king(gl_df, args.dir)
 
     plot_iterations_violin(gl_df, args.dir)
     plot_iterations_strip(gl_df, args.dir)
+    #plot_kinship_error_violin(gt_df, gl_df, args.dir)
     #plot_kinship_distribution(gl_df, args.dir)
 
     summary_by_tool = (

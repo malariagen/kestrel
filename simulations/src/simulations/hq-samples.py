@@ -5,7 +5,6 @@ import sys
 
 tsv_path = sys.argv[1]
 out_path = "high_quality_samples.txt"
-pops = sys.argv[2:]
 
 with gzip.open(tsv_path, mode="rt", encoding="utf-8") as f:
     rows = list(csv.DictReader(f, delimiter="\t"))
