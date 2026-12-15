@@ -3,6 +3,8 @@ import subprocess
 #from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+from tempfile import TemporaryDirectory
+
 import pandas as pd
 from tqdm import tqdm
 
@@ -16,7 +18,7 @@ def load_samples(metadata_path: str) -> list[tuple[str, str, str]]:
 
     return list(zip(df["accession"].str.strip(), df["platform"].str.strip(), df["sample"].str.strip()))
 
-def process_sample(srr: str, platform: str, sample: str, threads: int):
+def process_sample(srr: str, platform: str, sample: str, threads: int, tmpdir: str):
     bam = Path(f"bam/{srr}.markdup.bam")
     bai = Path(f"bam/{srr}.markdup.bam.bai")
 
@@ -31,8 +33,9 @@ def process_sample(srr: str, platform: str, sample: str, threads: int):
     cmd_bwa = ["minibwa", "map", "-t", str(threads), "-x", "sr", "-R", rg, REF, f"fastq/{srr}_1.fastq.gz", f"fastq/{srr}_2.fastq.gz"]
     # The intermediate steps use uncompressed output
     cmd_fixmate = ["samtools", "fixmate", "-u", "-m", "-@", str(threads), "-", "-"]
-    cmd_sort = [ "samtools", "sort", "-u", "-@", str(threads), "-"]
-    cmd_markdup = [ "samtools", "markdup", "-@", str(threads), "-", str(bam)]
+    # tmpdir should be mounted to RAM
+    cmd_sort = [ "samtools", "sort", "-u", "-@", str(threads), "-T", tmpdir, "-"]
+    cmd_markdup = [ "samtools", "markdup", "-@", str(threads), "-T", tmpdir, "-", str(bam)]
 
     procs = []
     try:
@@ -79,6 +82,7 @@ if __name__ == '__main__':
 
     samples = load_samples(args.metadata)
 
-    for (srr, platform, sample) in tqdm(samples):
-        process_sample(srr, platform, sample, args.threads)
+    with TemporaryDirectory() as tmpdir:
+        for (srr, platform, sample) in tqdm(samples):
+            process_sample(srr, platform, sample, args.threads, tmpdir)
 

@@ -63,7 +63,7 @@ def process_reps(base_dir):
 
         depth_dirs = util.list_dirs(rep_dir)
         for depth_dir in depth_dirs:
-            depth = int(depth_dir.name.rstrip("x"))
+            depth = depth_dir.name.rstrip("x")
 
             ngs_df = pd.read_csv(f"{depth_dir}/ngsrelate.tsv", sep='\t')
             ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2", "Fa": "inbreeding1", "Fb": "inbreeding2"}) # | {f"J{i}": f"jacquard{i}" for i in range(1, 10)}
@@ -430,7 +430,7 @@ if __name__ == '__main__':
 
     sns.set_theme(style="ticks")
 
-    plot_pairwise_concordance(gl_df, args.dir)
+    #plot_pairwise_concordance(gl_df, args.dir)
     plot_kestrel_vs_king(gl_df, args.dir)
 
     plot_iterations_violin(gl_df, args.dir)
