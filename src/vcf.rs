@@ -105,6 +105,7 @@ pub fn parse_vcf_gt(file: &Path, parse_af: bool) -> Result<ParseGT> {
     let mut total_variants = 0;
     let mut skipped_missing = 0;
 
+    let mut num_variants1 = 0;
     let mut num_variants2 = 0;
     let mut num_variants3 = 0;
     let mut num_variants4 = 0;
@@ -126,6 +127,7 @@ pub fn parse_vcf_gt(file: &Path, parse_af: bool) -> Result<ParseGT> {
 
         if let Some(num_bases) = num_bases {
             match num_bases {
+                1 => num_variants1 += 1,
                 2 => {
                     if parse_samples_gt(&header, &record, &mut gt2)? {
                         if parse_af {
@@ -171,9 +173,10 @@ pub fn parse_vcf_gt(file: &Path, parse_af: bool) -> Result<ParseGT> {
     log::info!("Parsed {} total sites", total_variants);
     log::info!("Skipped {} sites that were not SNPs", not_snp);
     log::info!("Skipped {} sites with missing data", skipped_missing);
-    log::info!("Found {} di-allelic sites", num_variants2);
-    log::info!("Found {} tri-allelic sites", num_variants3);
-    log::info!("Found {} tetra-allelic sites", num_variants4);
+    log::info!("Skipped {} mono-allelic sites", num_variants1);
+    log::info!("Kept {} di-allelic sites", num_variants2);
+    log::info!("Kept {} tri-allelic sites", num_variants3);
+    log::info!("Kept {} tetra-allelic sites", num_variants4);
 
     let gt2 = Array2::from_shape_vec((num_variants2, num_samples), gt2).unwrap();
     let gt3 = Array2::from_shape_vec((num_variants3, num_samples), gt3).unwrap();
@@ -246,6 +249,7 @@ pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
     let mut not_snp = 0;
     let mut total_variants = 0;
 
+    let mut num_variants1 = 0;
     let mut num_variants2 = 0;
     let mut num_variants3 = 0;
     let mut num_variants4 = 0;
@@ -267,6 +271,7 @@ pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
 
         if let Some(num_bases) = num_bases {
             match num_bases {
+                1 => num_variants1 += 1,
                 2 => {
                     if gl {
                         parse_samples_gl(&header, &record, &mut gl2)?;
@@ -314,9 +319,10 @@ pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
 
     log::info!("Parsed {} total sites", total_variants);
     log::info!("Skipped {} sites that were not SNPs", not_snp);
-    log::info!("Found {} di-allelic sites", num_variants2);
-    log::info!("Found {} tri-allelic sites", num_variants3);
-    log::info!("Found {} tetra-allelic sites", num_variants4);
+    log::info!("Skipped {} mono-allelic sites", num_variants1);
+    log::info!("Kept {} di-allelic sites", num_variants2);
+    log::info!("Kept {} tri-allelic sites", num_variants3);
+    log::info!("Kept {} tetra-allelic sites", num_variants4);
 
     let gl2 = Array2::from_shape_vec((num_variants2, num_samples), gl2).unwrap();
     let gl3 = Array2::from_shape_vec((num_variants3, num_samples), gl3).unwrap();
@@ -345,22 +351,18 @@ fn parse_samples_gl<const G: usize>(header: &Header, record: &Record, gl_vec: &m
             if let SeriesArray::Float(gl_float) = gl_array {
                 let mut gl_arr = [0.0f64; G];
 
-                let mut num_gl = 0;
+                let mut iter = gl_float.iter();
                 let mut max_gl = f64::NEG_INFINITY;
-                for result_gl in gl_float.iter() {
-                    let option_gl = result_gl.context("Error reading genotype likelihood")?;
+                for g in gl_arr.iter_mut() {
+                    let option_gl = iter.next()
+                        .expect("Not enough genotype likelihoods!")
+                        .context("Error reading genotype likelihood")?;
                     // If a site hasn't been sequenced then the GL data will be missing
                     // e.g. vcfgl produces 0:.,.,.,.,.,.,.,.,.,. when this happens
                     // It behooves us for it to becometh a NaN
                     let gl: f64 = option_gl.unwrap_or(f32::NAN).into();
-                    let index = gl_arr.get_mut(num_gl).context("Too many genotype likelihoods!")?;
                     max_gl = max_gl.max(gl);
-                    *index = gl;
-                    num_gl += 1;
-                }
-
-                if num_gl != G {
-                    bail!("Not enough genotype likelihoods!")
+                    *g = gl;
                 }
 
                 // Normalize by the maximum GL to avoid possible underflow
@@ -391,17 +393,11 @@ fn parse_samples_pl<const G: usize>(header: &Header, record: &Record, gl_vec: &m
             if let SeriesArray::Integer(pl_int) = pl_array {
                 let mut pl_arr = [0.0f64; G];
 
-                let mut num_pl = 0;
-                for result_pl in pl_int.iter() {
-                    let option_pl = result_pl.context("Error reading genotype likelihood")?;
+                let mut iter = pl_int.iter();
+                for p in pl_arr.iter_mut() {
+                    let option_pl = iter.next().expect("Not enough genotype likelihoods!").context("Error reading genotype likelihood")?;
                     let pl = option_pl.map(|p| f64::from(p)).unwrap_or(f64::NAN);
-                    let index = pl_arr.get_mut(num_pl).context("Too many genotype likelihoods!")?;
-                    *index = pl;
-                    num_pl += 1;
-                }
-
-                if num_pl != G {
-                    bail!("Not enough genotype likelihoods!")
+                    *p = pl
                 }
 
                 let prob = std::array::from_fn(|i| 10.0f64.powf(-pl_arr[i] / 10.0) as f32);
@@ -420,7 +416,8 @@ fn parse_samples_pl<const G: usize>(header: &Header, record: &Record, gl_vec: &m
     Ok(())
 }
 
-// VCF spec says this must be A, C, G, T, or N (case insensitive)
+// VCF spec says REF must be A, C, G, T, or N (case insensitive)
+// VCF spec says ALT must be A, C, G, T, or N (case insensitive) or <_>
 fn count_snp_bases(record: &Record) -> Result<Option<usize>> {
     let ref_bases = record.reference_bases();
 
@@ -434,11 +431,18 @@ fn count_snp_bases(record: &Record) -> Result<Option<usize>> {
         let alt = result_alt.context("Error reading alternate bases")?;
 
         if let Some(alt) = alt {
-            if !matches!(alt, "A" | "C" | "G" | "T" | "a" | "c" | "g" | "t") {
-                return Ok(None);
-            } else {
+            if matches!(alt, "A" | "C" | "G" | "T" | "a" | "c" | "g" | "t") {
                 num_bases += 1;
+            } else if alt.starts_with('<') && alt.ends_with('>') {
+                // Stop here
+                return Ok(Some(num_bases));
+            } else {
+                // Not recognized
+                return Ok(None);
             }
+        } else {
+            // This ALT base was missing, move on
+            return Ok(None);
         }
     }
 

@@ -340,10 +340,10 @@ fn split_gl_af<L: Lane<f32>>(
     let tetra = af4.len();
     let mono = num_variants - di - tri - tetra;
 
+    log::info!("Discarded {mono} mono-allelic sites");
     log::info!("Identified {di} di-allelic sites");
     log::info!("Identified {tri} tri-allelic sites");
     log::info!("Identified {tetra} tetra-allelic sites");
-    log::info!("Discarded {mono} non-segregating sites");
 
     let gl2a = Array2::from_shape_vec((di, num_samples), gl2).unwrap();
     let gl3a = Array2::from_shape_vec((tri, num_samples), gl3).unwrap();
