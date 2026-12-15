@@ -40,9 +40,9 @@ python analyze-sim.py HomSap
 
 ## Real Data
 
-### Anopheles
+### _Anopheles gambiae_ and _Anopheles stephensi_ from [Ag3](https://malariagen.github.io/vector-data/ag3/ag3.0.html) and [As1](https://malariagen.github.io/vector-data/as1/as1.0.html)
 
-Run `download-anoph.ipynb` to download the VCF files. Then
+Run `download-anoph.ipynb` to download the VCF files for _An. gambiae_ and _An. stephensi_. Then
 
 ```
 pv GAARD.vcf.bgz | bcftools view -S gambiae.txt -c 1 -Oz -o gambiae.vcf.bgz -
@@ -54,7 +54,7 @@ python calc-kinship-gl.py Anoph -t 20
 python analyze-real.py Anoph
 ```
 
-### gnomAD
+### _Homo sapiens_ from [gnomAD](https://gnomad.broadinstitute.org/news/2021-10-gnomad-v3-1-2-minor-release/)
 
 A very helpful explanation of the gnomAD release can be found [here](https://gnomad.broadinstitute.org/news/2021-10-gnomad-v3-1-2-minor-release/).
 
