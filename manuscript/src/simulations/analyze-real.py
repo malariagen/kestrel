@@ -152,7 +152,7 @@ def plot_kestrel_vs_king(gl_df, dir):
     depths = sorted(gl_df["depth"].unique())
 
     pad = 0.05
-    x_min = min(-pad, piv["KING"].min() - pad)
+    x_min = min(-pad, max(piv["KING"].min() - pad, -0.5))
     x_max = piv["KING"].max() + pad
     y_min = -0.02
     y_max = piv["Kestrel"].max() + pad
