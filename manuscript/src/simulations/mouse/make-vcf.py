@@ -1,12 +1,14 @@
 import argparse
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+import os
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 # Copy your reference files to /dev/shm so it's faster to load (already in memory)
 REF = "/dev/shm/GRCm38.fa"
 
-def write_bam_list(bam_dir: Path, bam_list_path: str, tmpdir: str):
+def write_bam_list(bam_dir: Path, bam_list_path: str):
     bams = sorted(str(p) for p in bam_dir.glob("*.bam"))
     with open(bam_list_path, "w") as ofile:
         for bam in bams:
@@ -18,6 +20,7 @@ def make_vcf(chrom: str):
     vcf = f"vcf/chr{chrom}.vcf.bgz"
 
     # https://samtools.github.io/bcftools/howtos/variant-calling.html
+    # This matches the quality filters in the paper for the 30x sequencing
     pileup = [
         "bcftools", "mpileup",
         "-I",
@@ -49,9 +52,10 @@ if __name__ == '__main__':
 
     write_bam_list(Path(args.bams), "bam_list.txt")
 
-    chroms = list(range(1, 20))
+    #chroms = list(range(1, 20))
+    chroms = [1]
 
-    with TemporaryDirectory() as tmpdir, ThreadPoolExecutor(max_workers=args.threads) as executor:
-        futures = [executor.submit(make_vcf, str(chrom), tmpdir) for chrom in chroms]
-        for f in futures:
+    with ThreadPoolExecutor(max_workers=args.threads) as executor:
+        futures = [executor.submit(make_vcf, str(chrom)) for chrom in chroms]
+        for f in as_completed(futures):
             f.result()
