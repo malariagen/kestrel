@@ -16,6 +16,8 @@ def load_samples(metadata_path: str) -> list[tuple[str, str, str]]:
 
     df["sample"] = df["title"].str.split().str[5]
 
+    df.sort_values(by="accession")
+
     return list(zip(df["accession"].str.strip(), df["platform"].str.strip(), df["sample"].str.strip()))
 
 def process_sample(srr: str, platform: str, sample: str, threads: int, tmpdir: str):
@@ -82,7 +84,8 @@ if __name__ == '__main__':
 
     samples = load_samples(args.metadata)
 
-    with TemporaryDirectory() as tmpdir:
-        for (srr, platform, sample) in tqdm(samples):
+    with TemporaryDirectory() as tmpdir, tqdm(samples) as pbar:
+        for (srr, platform, sample) in pbar:
+            pbar.set_description(f"Processing {srr}")
             process_sample(srr, platform, sample, args.threads, tmpdir)
 
