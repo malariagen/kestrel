@@ -14,8 +14,14 @@ dependencies = [
     "ipykernel>=7.4.0",
     "jupyterlab>=4.6.6",
     "cyvcf2>=0.35.1",
+    "kestrel-popgen",
+    "networkx",
+    "plotly",
 ]
 
-[build-system]
-requires = ["uv_build>=0.12.5,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+# Until the NEON fix is merged into main, build kestrel from the fix branch
+kestrel-popgen = { git = "https://github.com/malariagen/kestrel", branch = "fix-simd-intrinsics-for-macos" }
