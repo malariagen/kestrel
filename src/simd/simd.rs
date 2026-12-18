@@ -41,7 +41,7 @@ impl Simd {
         // (which we need for logs, etc.)
 
         #[cfg(target_arch = "aarch64")]
-        if is_aarch64_feature_detected!("neon") {
+        if std::arch::is_aarch64_feature_detected!("neon") {
             log::info!("NEON detected, using SIMD intrinsics");
             return Simd::Neon;
         }

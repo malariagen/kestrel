@@ -68,13 +68,17 @@ pub fn calculate_relatedness_coefficients_gt(
             )
         }
         #[cfg(target_arch = "aarch64")]
-        Simd::Neon => crate::coefficients::calculate_coefficients_gt::<float64x2_t, NeonLane>(
-            genotypes,
-            allele_frequencies,
-            &mut thread_pool,
-            iterations,
-            num_samples,
-        ),
+        Simd::Neon => {
+            use crate::simd::lane::f64x2;
+            use std::arch::aarch64::float64x2_t;
+            crate::coefficients::calculate_coefficients_gt::<float64x2_t, f64x2>(
+                genotypes,
+                allele_frequencies,
+                &mut thread_pool,
+                iterations,
+                num_samples,
+            )
+        }
         Simd::Scalar => crate::coefficients::calculate_coefficients_gt::<f64, f64>(
             genotypes,
             allele_frequencies,
@@ -148,12 +152,16 @@ pub fn calculate_relatedness_coefficients_gl(
                     )
                 }
                 #[cfg(target_arch = "aarch64")]
-                Simd::Neon => crate::allele::calculate_allele_frequencies::<float64x2_t, f64x2>(
-                    &genotype_likelihoods,
-                    &mut thread_pool,
-                    iterations,
-                    maf,
-                ),
+                Simd::Neon => {
+                    use crate::simd::lane::{f32x2, f64x2};
+                    use std::arch::aarch64::float64x2_t;
+                    crate::allele::calculate_allele_frequencies::<float64x2_t, f32x2, f64x2>(
+                        &genotype_likelihoods,
+                        &mut thread_pool,
+                        iterations,
+                        maf,
+                    )
+                }
                 Simd::Scalar => crate::allele::calculate_allele_frequencies::<f64, f32, f64>(
                     &genotype_likelihoods,
                     &mut thread_pool,
@@ -199,10 +207,11 @@ pub fn calculate_relatedness_coefficients_gl(
         }
         #[cfg(target_arch = "aarch64")]
         Simd::Neon => {
+            use crate::simd::lane::{f32x2, f64x2};
             use std::arch::aarch64::float64x2_t;
 
-            let glaf = split_gl_af(genotype_likelihoods, allele_frequencies);
-            crate::coefficients::calculate_relatedness_coefficients_gl::<float64x2_t, f64x2>(
+            let glaf = split_gl_af::<f32x2>(genotype_likelihoods, allele_frequencies);
+            crate::coefficients::calculate_relatedness_coefficients_gl::<float64x2_t, f32x2, f64x2>(
                 &glaf,
                 &mut thread_pool,
                 iterations,

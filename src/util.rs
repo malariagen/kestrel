@@ -54,8 +54,8 @@ fn max_rss_to_kib(maxrss: i64) -> u64 {
 
 fn timeval_duration(start: TimeVal, end: TimeVal) -> Duration {
     let s_to_us = 1_000_000;
-    let start_micros = s_to_us * start.tv_sec() + start.tv_usec();
-    let end_micros = s_to_us * end.tv_sec() + end.tv_usec();
+    let start_micros = s_to_us * start.tv_sec() + i64::from(start.tv_usec());
+    let end_micros = s_to_us * end.tv_sec() + i64::from(end.tv_usec());
 
     let micros_diff = u64::try_from(end_micros - start_micros).unwrap();
 

@@ -57,7 +57,7 @@ fn log_neon(mut d: float64x2_t) -> float64x2_t {
 
     let mask_zero = vceqq_f64(d, zero);
     // If not (d >= 0.0), then either negative or NaN
-    let mask_neg_nan = vmvnq_u64(vcgteq_f64(d, zero));
+    let mask_neg_nan = vreinterpretq_u64_u32(vmvnq_u32(vreinterpretq_u32_u64(vcgeq_f64(d, zero))));
     let mask_inf = vceqq_f64(d, vdupq_n_f64(f64::INFINITY));
 
     let mut result = vaddq_f64(s.0, s.1);

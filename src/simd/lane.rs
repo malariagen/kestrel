@@ -113,7 +113,7 @@ impl Lane<f64> for f64 {
 #[repr(align(16))]
 #[derive(Clone, Copy, Debug)]
 #[allow(non_camel_case_types)]
-pub struct f64x2([f64; 2]);
+pub struct f64x2(pub [f64; 2]);
 
 impl Lane<f64> for f64x2 {
     const N: usize = 2;

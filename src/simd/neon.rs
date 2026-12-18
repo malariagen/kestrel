@@ -1,7 +1,9 @@
 use core::arch::aarch64::*;
 
-use crate::arith::lane::f64x2;
-use crate::arith::{Arith, LoadStore, Vectorize};
+use crate::simd::{
+    Arith, Load, Store, Vectorize,
+    lane::{f32x2, f64x2},
+};
 
 impl Vectorize for float64x2_t {
     fn vectorize<F: FnOnce() -> R, R>(f: F) -> R {
@@ -13,24 +15,28 @@ impl Vectorize for float64x2_t {
     }
 }
 
-impl LoadStore<f32x2> for float64x2_t {
+impl Load<f32x2> for float64x2_t {
     #[inline(always)]
     fn load(val: &f32x2) -> Self {
-        unsafe { vcvt_f64(vld1_f32(val.0.as_ptr())) }
+        unsafe { vcvt_f64_f32(vld1_f32(val.0.as_ptr())) }
     }
+}
 
+impl Store<f32x2> for float64x2_t {
     #[inline(always)]
-    fn store(self, val: &mut f64x2) {
+    fn store(self, val: &mut f32x2) {
         unsafe { vst1_f32(val.0.as_mut_ptr(), vcvt_f32_f64(self)) }
     }
 }
 
-impl LoadStore<f64x2> for float64x2_t {
+impl Load<f64x2> for float64x2_t {
     #[inline(always)]
     fn load(val: &f64x2) -> Self {
         unsafe { vld1q_f64(val.0.as_ptr()) }
     }
+}
 
+impl Store<f64x2> for float64x2_t {
     #[inline(always)]
     fn store(self, val: &mut f64x2) {
         unsafe { vst1q_f64(val.0.as_mut_ptr(), self) }
@@ -93,5 +99,10 @@ impl Arith<f64> for float64x2_t {
     #[inline(always)]
     fn radd(self) -> f64 {
         unsafe { vaddvq_f64(self) }
+    }
+
+    #[inline(always)]
+    fn max(self, other: Self) -> Self {
+        unsafe { vmaxq_f64(self, other) }
     }
 }
