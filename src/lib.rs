@@ -29,7 +29,7 @@ mod kestrel {
     use std::num::{NonZeroU64, NonZeroUsize};
 
     use ndarray::Array2;
-    use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3};
+    use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyReadonlyArray2, PyReadonlyArray3};
     use pyo3::{
         exceptions::{PyNotImplementedError, PyRuntimeError, PyValueError},
         prelude::*,
@@ -50,18 +50,19 @@ mod kestrel {
         pub inbreeding: Py<PyArray1<f64>>,
     }
 
-    /// Estimate Jacquard coefficients, kinship and inbreeding from biallelic genotypes.
+    /// Estimate Jacquard coefficients, kinship and inbreeding from genotype calls.
     ///
-    /// `genotypes` is a uint8 array of shape (variants, samples) holding the number of
-    /// ALT alleles in each call: 0, 1 or 2 (for example from scikit-allel's
-    /// `GenotypeArray.to_n_alt()`). Only biallelic sites are supported, and missing calls
-    /// must be filtered out beforehand.
+    /// `genotypes` is a uint8 array of shape (variants, samples, 2) holding the allele
+    /// index (0 = REF, 1-3 = ALT) of each call: the malariagen / scikit-allel layout, so
+    /// `ds["call_genotype"].values.view(np.uint8)` can be passed straight in. Sites with up
+    /// to four alleles are supported. Sites with a missing call (-1, which is 255 as uint8)
+    /// are skipped, as when reading a VCF.
     ///
-    /// `allele_frequencies` is an optional float array of shape (variants,) holding the
-    /// ALT allele frequency at each site, in the same order as the rows of `genotypes`,
-    /// for example population frequencies from a reference panel that excludes relatives.
-    /// They are used as given. A frequency of exactly 0 or 1 at a site where the samples
-    /// are polymorphic gives the observed genotypes zero probability, so those sites
+    /// `allele_frequencies` is an optional float array of shape (variants, alleles), with
+    /// 2 to 4 columns, holding the frequency of each allele (REF first) at each site, in
+    /// the same order as `genotypes`: for example population frequencies from a reference
+    /// panel that excludes relatives. They are used as given. A frequency of 0 for an
+    /// allele that the samples carry gives those genotypes zero probability, so such sites
     /// contribute almost nothing. When omitted, frequencies are estimated from the samples,
     /// and `minimum_allele_frequency` can be used to zero out rare alleles.
     ///
@@ -71,12 +72,14 @@ mod kestrel {
     #[pyo3(signature = (genotypes, allele_frequencies = None, threads = None, iterations = NonZeroU64::new(100).unwrap(), minimum_allele_frequency = None))]
     fn relatedness_coefficients_gt<'py>(
         py: Python<'py>,
-        genotypes: PyReadonlyArray2<'py, u8>,
-        allele_frequencies: Option<PyReadonlyArray1<'py, f64>>,
+        genotypes: PyReadonlyArray3<'py, u8>,
+        allele_frequencies: Option<PyReadonlyArray2<'py, f64>>,
         threads: Option<NonZeroUsize>,
         iterations: NonZeroU64,
         minimum_allele_frequency: Option<f64>,
     ) -> PyResult<Coefficients> {
+        const MISSING: u8 = u8::MAX;
+
         if allele_frequencies.is_some() && minimum_allele_frequency.is_some() {
             return Err(PyValueError::new_err(
                 "minimum_allele_frequency only applies when frequencies are estimated from the samples; \
@@ -92,64 +95,146 @@ mod kestrel {
             }
         }
 
-        let n_alt = genotypes.as_array();
-        let (variants, samples) = n_alt.dim();
+        let gt_view = genotypes.as_array();
+        let af_view = allele_frequencies.as_ref().map(|a| a.as_array());
+
+        let (variants, samples, ploidy) = gt_view.dim();
 
         if variants == 0 || samples == 0 {
             return Err(PyValueError::new_err(format!(
-                "genotypes must have at least one variant and one sample, got shape ({variants}, {samples})"
+                "genotypes must have at least one variant and one sample, got shape ({variants}, {samples}, {ploidy})"
             )));
         }
 
-        if let Some(bad) = n_alt.iter().find(|&&g| g > 2) {
+        if ploidy != 2 {
             return Err(PyValueError::new_err(format!(
-                "genotypes must be ALT allele counts (0, 1 or 2), found {bad}; filter out missing calls and non-biallelic sites first"
+                "genotypes must be diploid, with shape (variants, samples, 2), got ploidy {ploidy}"
             )));
         }
 
-        let allele_frequencies = match allele_frequencies {
-            None => None,
-            Some(af) => {
-                let af = af.as_array();
+        if let Some(af) = &af_view {
+            let (af_variants, af_alleles) = af.dim();
 
-                if af.len() != variants {
-                    return Err(PyValueError::new_err(format!(
-                        "allele_frequencies must have one value per variant: got {}, expected {variants}",
-                        af.len()
-                    )));
-                }
-
-                if let Some(bad) = af.iter().find(|p| !(0.0..=1.0).contains(*p)) {
-                    return Err(PyValueError::new_err(format!(
-                        "allele_frequencies must be between 0 and 1, found {bad}"
-                    )));
-                }
-
-                // [REF, ALT] frequencies at each site, matching kestrel's own estimates
-                let af2 = af.iter().map(|&p| [(1.0 - p) as f32, p as f32]).collect();
-
-                Some(AlleleFrequencies {
-                    af2,
-                    af3: Vec::new(),
-                    af4: Vec::new(),
-                })
+            if af_variants != variants {
+                return Err(PyValueError::new_err(format!(
+                    "allele_frequencies must have one row per variant: got {af_variants}, expected {variants}"
+                )));
             }
-        };
 
-        // Kestrel's internal format stores each call as a pair of allele indices
-        let gt2 = n_alt.mapv(|g| match g {
-            0 => [0, 0],
-            1 => [0, 1],
-            _ => [1, 1],
-        });
+            if !(2..=4).contains(&af_alleles) {
+                return Err(PyValueError::new_err(format!(
+                    "allele_frequencies must have 2 to 4 columns (REF first), got {af_alleles}"
+                )));
+            }
+
+            if let Some(bad) = af.iter().find(|p| !(0.0..=1.0).contains(*p)) {
+                return Err(PyValueError::new_err(format!(
+                    "allele_frequencies must be between 0 and 1, found {bad}"
+                )));
+            }
+
+            for (v, row) in af.outer_iter().enumerate() {
+                let total: f64 = row.sum();
+                if (total - 1.0).abs() > 1e-4 {
+                    return Err(PyValueError::new_err(format!(
+                        "allele_frequencies must sum to 1 at each site, got {total} at variant {v}"
+                    )));
+                }
+            }
+        }
+
+        // Kestrel stores sites with 2, 3 and 4 alleles separately. Route each site by its
+        // highest allele index (or highest allele with a non-zero supplied frequency).
+        // Unused allele slots are harmless: they never appear in an observed genotype.
+        let mut gt2 = Vec::<[u8; 2]>::new();
+        let mut gt3 = Vec::<[u8; 2]>::new();
+        let mut gt4 = Vec::<[u8; 2]>::new();
+
+        let mut af2 = Vec::<[f32; 2]>::new();
+        let mut af3 = Vec::<[f32; 3]>::new();
+        let mut af4 = Vec::<[f32; 4]>::new();
+
+        let mut skipped_missing = 0usize;
+
+        for (v, site) in gt_view.outer_iter().enumerate() {
+            let mut max_allele = 0u8;
+            let mut missing = false;
+
+            for &allele in site.iter() {
+                if allele == MISSING {
+                    missing = true;
+                    break;
+                }
+                if allele > 3 {
+                    return Err(PyValueError::new_err(format!(
+                        "allele indices must be 0-3 (up to four alleles per site), found {allele} at variant {v}"
+                    )));
+                }
+                max_allele = max_allele.max(allele);
+            }
+
+            if missing {
+                skipped_missing += 1;
+                continue;
+            }
+
+            let mut num_alleles = usize::from(max_allele) + 1;
+
+            if let Some(af) = &af_view {
+                let row = af.row(v);
+
+                if num_alleles > row.len() {
+                    return Err(PyValueError::new_err(format!(
+                        "variant {v} has allele {max_allele}, but allele_frequencies only has {} columns",
+                        row.len()
+                    )));
+                }
+
+                if let Some(last) = row.iter().rposition(|&p| p > 0.0) {
+                    num_alleles = num_alleles.max(last + 1);
+                }
+            }
+
+            let num_alleles = num_alleles.max(2);
+            let calls = site.outer_iter().map(|call| [call[0], call[1]]);
+
+            match num_alleles {
+                2 => gt2.extend(calls),
+                3 => gt3.extend(calls),
+                _ => gt4.extend(calls),
+            }
+
+            if let Some(af) = &af_view {
+                let row = af.row(v);
+                match num_alleles {
+                    2 => af2.push(std::array::from_fn(|i| row[i] as f32)),
+                    3 => af3.push(std::array::from_fn(|i| row[i] as f32)),
+                    _ => af4.push(std::array::from_fn(|i| row.get(i).copied().unwrap_or(0.0) as f32)),
+                }
+            }
+        }
+
+        if skipped_missing > 0 {
+            log::info!("Skipped {skipped_missing} sites with missing data");
+        }
+
+        let (n2, n3, n4) = (gt2.len() / samples, gt3.len() / samples, gt4.len() / samples);
+
+        if n2 + n3 + n4 == 0 {
+            return Err(PyValueError::new_err(format!(
+                "no usable sites: all {variants} sites have a missing call"
+            )));
+        }
 
         let genotypes = Genotypes {
-            gt2,
-            gt3: Array2::from_elem((0, samples), [0, 0]),
-            gt4: Array2::from_elem((0, samples), [0, 0]),
+            gt2: Array2::from_shape_vec((n2, samples), gt2).unwrap(),
+            gt3: Array2::from_shape_vec((n3, samples), gt3).unwrap(),
+            gt4: Array2::from_shape_vec((n4, samples), gt4).unwrap(),
             samples,
-            variants,
+            variants: n2 + n3 + n4,
         };
+
+        let allele_frequencies = af_view.map(|_| AlleleFrequencies { af2, af3, af4 });
 
         // Release the GIL while the (multithreaded) calculation runs
         let outputs = py.detach(|| {
