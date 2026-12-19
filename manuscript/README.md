@@ -40,9 +40,9 @@ python analyze-sim.py HomSap
 
 ## Real Data
 
-### Anopheles
+### _Anopheles gambiae_ and _Anopheles stephensi_ from [Ag3](https://malariagen.github.io/vector-data/ag3/ag3.0.html) and [As1](https://malariagen.github.io/vector-data/as1/as1.0.html)
 
-Run `download-anoph.ipynb` to download the VCF files. Then
+Run `download-anoph.ipynb` to download the VCF files for _An. gambiae_ and _An. stephensi_. Then
 
 ```
 pv GAARD.vcf.bgz | bcftools view -S gambiae.txt -c 1 -Oz -o gambiae.vcf.bgz -
@@ -54,7 +54,7 @@ python calc-kinship-gl.py Anoph -t 20
 python analyze-real.py Anoph
 ```
 
-### gnomAD
+### _Homo sapiens_ from [gnomAD](https://gnomad.broadinstitute.org/news/2021-10-gnomad-v3-1-2-minor-release/)
 
 A very helpful explanation of the gnomAD release can be found [here](https://gnomad.broadinstitute.org/news/2021-10-gnomad-v3-1-2-minor-release/).
 
@@ -72,3 +72,57 @@ python simulate-gl.py gnomAD --depths=1,5,10,20,30
 python calc-kinship-gl.py gnomAD -t 20
 python analyze-real.py gnomAD
 ```
+
+### _Mus Musculus_
+
+This is a dataset of 946 outbred mice sequenced to ~0.2x coverage described in [PMC12411389](https://pmc.ncbi.nlm.nih.gov/articles/PMC12411389/). The low coverage read data is at [PRJNA1230210](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1230210), though with only 943 samples. Our goal is construct VCF files with PLs for all the samples to estimate the kinship of the mice.
+
+## Download VCF
+
+The mouse genome is very large, so to avoid creating pileups for non-segregating sites we will extract a target list from the pre-processed VCF with hard-called genotypes from the paper [10.6075/J0ZP46BH](https://library.ucsd.edu/dc/object/bb5507359c).
+
+```
+unzip bb5507359c_2_1.zip
+bcftools concat -Oz -o cfw-gt.vcf.bgz chr*_bgl_flt.vcf.gz
+bcftools index cfw-gt.vcf.bgz
+bcftools view -v snps -m 2 -M 2 -Ou cfw-gt.vcf.bgz | bcftools query -f '%CHROM\t%POS\n' | sed 's/^chr//' | bgzip -c > targets.tsv.bgz
+tabix -s1 -b2 -e2 targets.tsv.bgz
+```
+
+## Download Reference Genome
+
+We need to align the reads to the GRCm38 reference genome for mice, the same one used in the paper.
+
+```
+wget https://ftp.ensembl.org/pub/release-102/fasta/mus_musculus/dna/Mus_musculus.GRCm38.dna.primary_assembly.fa.gz
+gunzip Mus_musculus.GRCm38.dna.primary_assembly.fa.gz
+mv Mus_musculus.GRCm38.dna.primary_assembly.fa GRCm38.fa
+samtools faidx GRCm38.fa
+minibwa index GRCm38.fa
+```
+
+## Download FASTQ
+
+These are the raw reads. Warning: this takes up around 500 GB of space.
+
+```
+RUSTFLAGS="-C target-cpu=native" cargo install --git https://github.com/rnabioco/sracha-rs sracha
+sracha info --format=tsv PRJNA1230210 > metadata.tsv
+sracha get PRJNA1230210
+```
+
+## Make BAMs
+
+Next we align the reads to the reference genome using [minibwa](https://github.com/lh3/minibwa) and then process with samtools. This may take a day or two...
+
+```
+python make-bam.py metadata.tsv -t 8
+```
+
+## Make VCFs
+
+```
+python make-vcf.py bam -t 8
+bcftools concat -Oz -o cfw-pl.vcf.bgz vcf/chr{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19}.vcf.bgz
+```
+
