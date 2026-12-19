@@ -45,7 +45,7 @@ def extract_samples(infile, outfile, samples_keep, samples_total):
         while chunk := fin.read(BLOCK_TOTAL):
             fout.write(chunk[:BLOCK_KEEP])
 
-def calculate(rep_dir, seed_seq, threads, samples_keep, field):
+def calculate(rep_dir, seed_seq, threads, samples_keep, field, maf):
 
     rng = np.random.default_rng(seed_seq)
 
@@ -72,7 +72,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, field):
         extract_samples(f"{depth_dir}/GL-angsd.glf.gz", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", samples_keep, samples_total)
 
         seed = rng.integers(low=1, high=2**31)
-        ngsrelate = ["ngsRelate", "-g", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", "-n", f"{samples_keep}", "-f", f"{depth_dir}/angsd-freq.txt", "-O", f"{depth_dir}/ngsrelate.tsv", "-l", "0.01", "-r", str(seed), "-p", f"{threads}"]
+        ngsrelate = ["ngsRelate", "-g", f"{depth_dir}/GL-angsd-{samples_keep}.glf.gz", "-n", f"{samples_keep}", "-f", f"{depth_dir}/angsd-freq.txt", "-O", f"{depth_dir}/ngsrelate.tsv", "-l", str(maf), "-r", str(seed), "-p", f"{threads}"]
         ngs_cmd = " ".join(ngsrelate)
         print(ngs_cmd)
         with open(f"{depth_dir}/ngsrelate.out", "w") as f:
@@ -80,7 +80,7 @@ def calculate(rep_dir, seed_seq, threads, samples_keep, field):
             f.flush()
             subprocess.run(ngsrelate, check=True, stdout=f, stderr=f)
 
-        kestrel = ["kestrel", "-s", f"{samples_keep}", "-m", "0.01", "-t", f"{threads}", "-f", field, f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
+        kestrel = ["kestrel", "-s", f"{samples_keep}", "-m", str(maf), "-t", f"{threads}", "-f", field, f"{depth_dir}/GL.vcf.gz", f"{depth_dir}/kestrel.tsv"]
         print(" ".join(kestrel))
         with open(f"{depth_dir}/kestrel.out", "w") as f:
             subprocess.run(kestrel, check=True, stdout=f, stderr=f)
@@ -93,6 +93,7 @@ if __name__ == '__main__':
     p.add_argument("dir", type=str, help="VCF file directory")
     p.add_argument("-f", "--field", type=str, default="GL", help="genotype likelihood field")
     p.add_argument("-s", "--seed", type=int, default=random_seed, help="random seed")
+    p.add_argument("-m", "--maf", type=float, default=0.01, help="minimum allele frequency")
     p.add_argument("-t", "--threads", type=int, default=os.cpu_count(), help="number of threads to use for simulations")
     p.add_argument("-k", "--samples-keep", type=int, default=-1, help="number of samples to keep for analysis")
 
@@ -108,7 +109,7 @@ if __name__ == '__main__':
 
     with ResourceTracker():
         for (rep_dir, seq) in zip(rep_dirs, seed_seq.spawn(len(rep_dirs))):
-            calculate(rep_dir, seq, args.threads, args.samples_keep, args.field)
+            calculate(rep_dir, seq, args.threads, args.samples_keep, args.field, args.maf)
 
 
 # angsd -vcf-gl AnoGam-2L-GL.vcf.bgz -domajorminor 1 -domaf 1 -doGlf 3 -out sim

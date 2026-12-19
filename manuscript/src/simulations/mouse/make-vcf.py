@@ -26,16 +26,36 @@ def make_vcf(chrom: str):
         "-I",
         "-f", REF,
         "-r", chrom,
-        "-T", "targets.tsv.gz",
+        "-T", "targets.tsv.bgz",
         "-b", "bam_list.txt",
         "-q", "20",
         "-Q", "20",
         "-a", "FORMAT/DP,FORMAT/AD",
+        "-Ou"
+    ]
+
+    trim = [
+        "bcftools", "view",
+        # Removes unobserved alleles <*>
+        "-AA",
         "-Oz",
         "-o", tmpvcf
     ]
-    print(" ".join(pileup))
-    subprocess.run(pileup, check=True, text=True, capture_output=True)
+
+    # TODO perhaps replace 0,0,0 with something else so it's dropped, since that's a non-informative site
+
+    print(" ".join(pileup), "|", " ".join(trim))
+
+    # TODO make this pipe utility method or something
+    p1 = subprocess.Popen(pileup, stdout=subprocess.PIPE)
+    p2 = subprocess.Popen(trim, stdin=p1.stdout)
+    p1.stdout.close()
+
+    rc2 = p2.wait()
+    rc1 = p1.wait()
+
+    if rc1 != 0 or rc2 != 0:
+        raise RuntimeError(f"Pipeline failed on chr{chrom} (mpileup={rc1}, view={rc2})")
 
     # Prevents partially written files if the pileup was cancelled
     os.rename(tmpvcf, vcf)
@@ -52,8 +72,8 @@ if __name__ == '__main__':
 
     write_bam_list(Path(args.bams), "bam_list.txt")
 
-    #chroms = list(range(1, 20))
-    chroms = [1]
+    chroms = list(range(1, 20))
+    #chroms = [1]
 
     with ThreadPoolExecutor(max_workers=args.threads) as executor:
         futures = [executor.submit(make_vcf, str(chrom)) for chrom in chroms]

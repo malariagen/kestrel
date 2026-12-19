@@ -239,6 +239,7 @@ fn parse_samples_gt(header: &Header, record: &Record, gt_vec: &mut Vec<[u8; 2]>)
 }
 
 pub fn parse_vcf_gl(file: &Path, parse_af: bool, gl: bool) -> Result<ParseGL> {
+    // multithreaded, mutable record, print progress, and track time
     let mut reader = noodles::vcf::io::reader::Builder::default().build_from_path(file)?;
     let header = reader.read_header()?;
 
