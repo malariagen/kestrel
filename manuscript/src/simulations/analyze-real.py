@@ -63,7 +63,7 @@ def process_reps(base_dir):
 
         depth_dirs = util.list_dirs(rep_dir)
         for depth_dir in depth_dirs:
-            depth = int(depth_dir.name.rstrip("x"))
+            depth = depth_dir.name.rstrip("x")
 
             ngs_df = pd.read_csv(f"{depth_dir}/ngsrelate.tsv", sep='\t')
             ngs_df = ngs_df.rename(columns={"theta": "kinship", "nIter": "iterations", "a": "sample1", "b": "sample2", "Fa": "inbreeding1", "Fb": "inbreeding2"}) # | {f"J{i}": f"jacquard{i}" for i in range(1, 10)}
@@ -102,10 +102,10 @@ def process_reps(base_dir):
                 "time": ngs_time
             })
 
-    gt_df = pd.concat(gt_dfs, ignore_index=True)
+    #gt_df = pd.concat(gt_dfs, ignore_index=True)
     gl_df = pd.concat(gl_dfs, ignore_index=True)
 
-    return gt_df, gl_df, pd.DataFrame(records)
+    return gl_df, pd.DataFrame(records)
 
 def plot_pairwise_concordance(gl_df, dir):
     piv = gl_df.pivot(
@@ -152,7 +152,7 @@ def plot_kestrel_vs_king(gl_df, dir):
     depths = sorted(gl_df["depth"].unique())
 
     pad = 0.05
-    x_min = min(-pad, piv["KING"].min() - pad)
+    x_min = min(-pad, max(piv["KING"].min() - pad, -0.5))
     x_max = piv["KING"].max() + pad
     y_min = -0.02
     y_max = piv["Kestrel"].max() + pad
@@ -212,6 +212,7 @@ def plot_kestrel_vs_king(gl_df, dir):
 
         #fig.suptitle(f"Kestrel vs. KING Kinship by Depth — An. {species}", fontsize=12)
         plt.savefig(f"{dir}/kestrel_vs_king_{species}.png", dpi=300, bbox_inches="tight")
+        plt.savefig(f"{dir}/kestrel_vs_king_{species}.svg")
         plt.close(fig)
 
 def print_kinship_err(gt_df, gl_df):
@@ -413,7 +414,7 @@ if __name__ == '__main__':
     p.add_argument("dir", type=str, help="VCF file directory")
     args = p.parse_args()
 
-    gt_df, gl_df, df_time = process_reps(args.dir)
+    gl_df, df_time = process_reps(args.dir)
 
     gl_df = gl_df.sort_values(by="depth")
     gl_df["depth_str"] = gl_df["depth"].astype(str) + "x"
@@ -429,7 +430,7 @@ if __name__ == '__main__':
 
     sns.set_theme(style="ticks")
 
-    plot_pairwise_concordance(gl_df, args.dir)
+    #plot_pairwise_concordance(gl_df, args.dir)
     plot_kestrel_vs_king(gl_df, args.dir)
 
     plot_iterations_violin(gl_df, args.dir)
