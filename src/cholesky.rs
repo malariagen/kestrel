@@ -207,34 +207,77 @@ pub fn regularize_matrix<const N: usize>(a: &mut Matrix<N>, lambda: f64) {
     }
 }
 
-// This is equilibration for a positive semidefinite matrix
-pub struct JacobiEquilibration<const N: usize> {
+// Hmmm... perhaps consider eigenvalue clamping...
+
+pub struct SymmetricEquilibration<const N: usize> {
     pub s: Vector<N>
 }
 
-impl<const N: usize> JacobiEquilibration<N> {
-    pub fn new(a: &Matrix<N>, default: f64) -> Self {
-        let s = std::array::from_fn(|i| {
-            let diag = a[i][i];
-            if diag <= 0.0 {
-                // perhaps 1.0, not sure
-                default
-            } else {
-                // Using a power of two ensures lossless scaling of significand
-                round_pow_2(diag.sqrt().recip())
+impl<const N: usize> SymmetricEquilibration<N> {
+    // This is Bunch's algorithm, modified to use diagonals sorted by magnitude
+    // instead of the in-order approach. It reduces to Jacobi equilibration on PSD
+    // matrices but can also handle indefinite matrices.
+    // https://dl.acm.org/doi/pdf/10.1145/321662.321670
+    // The equilibrated matrix will be of the form tilde(A) = SAS
+    pub fn new(a: &mut Matrix<N>) -> Self {
+        // Get diagonal indices sorted by decreasing absolute value of the diagonal
+        let mut indices: [usize; N] = std::array::from_fn(|i| i);
+        indices.sort_unstable_by(|&i, &j| a[j][j].abs().total_cmp(&a[i][i].abs()));
+
+        let mut scale = [0.0; N];
+        for (k, &i) in indices.iter().enumerate() {
+            let mut d = a[i][i].abs().sqrt();
+            for &j in indices[..k].iter() {
+                let t = a[i][j].abs();
+                if t > d {
+                    d = t;
+                }
             }
-        });
+            // In the paper, Bunch checks if d == 0
+            scale[i] = if d == 0.0 {
+                    0.0
+            } else {
+                let s = round_inv_pow_2(d);
+                // Scale the row and column of this diagonal
+                // The Bunch paper only does the lower triangle
+                for j in 0..N {
+                    a[i][j] *= s;
+                    a[j][i] *= s;
+                }
+                s
+            };
+        }
 
-        JacobiEquilibration { s }
-    }
+        // Now do a second sweep for diagonal elements that are zero
+        for (k, &i) in indices.iter().enumerate() {
+            let mut d = scale[i];
+            if d == 0.0 {
+                for &j in indices[k+1..].iter() {
+                    let t = a[j][i].abs();
+                    if t > d {
+                        d = t;
+                    }
+                }
 
-    pub fn scale_matrix(&self, a: &mut Matrix<N>) {
-        for i in 0..N {
-            for j in 0..N {
-                // After scaling, the non-zero diagonals of A are within (0.25, 1.0]
-                a[i][j] *= self.s[i] * self.s[j];
+                scale[i] = if d == 0.0 {
+                    // Still zero! The matrix has a row or column
+                    // that is zero, so just use 1.0
+                    1.0
+                } else {
+                    let s = round_inv_pow_2(d);
+
+                    // Scale row and column
+                    for j in 0..N {
+                        a[i][j] *= s;
+                        a[j][i] *= s;
+                    }
+
+                    s
+                };
             }
         }
+
+        SymmetricEquilibration { s: scale }
     }
 
     pub fn scale_vector(&self, v: &mut Vector<N>) {
@@ -304,7 +347,7 @@ impl<const N: usize> PivotingCholesky<N> {
         for i in 0..n {
             // Identity matrix
             chol.l[i][i] = 1.0;
-            // Permutation matrix: input row/column i -> p[i]
+            // Permutation matrix: permuted row/column i -> p[i]
             chol.p[i] = i;
             schur_d[i] = a[i][i];
         }
@@ -413,10 +456,10 @@ impl<const N: usize> PivotingCholesky<N> {
 
 // Rounds all normal numbers to the nearest power of two (toward zero)
 // This prevents over/underflow
+// Pre-condition: x is non-subnormal, since zeroing out a subnormal
+// number would turn it into literal zero, which isn't a power of two.
 fn round_pow_2(x: f64) -> f64 {
-    // Zeroing out a subnormal number would turn it into literal zero,
-    // which isn't a power of two. So catch those and inf/nan here.
-    if !x.is_normal() {
+    if !x.is_finite() {
         return x;
     }
 
@@ -425,6 +468,32 @@ fn round_pow_2(x: f64) -> f64 {
     let rounded = bits & 0xfff0_0000_0000_0000;
 
     f64::from_bits(rounded)
+}
+
+// d is a non-zero positive number or +-inf/nan
+// Rounds 1/d to the nearest representable power of two (toward zero)
+fn round_inv_pow_2(d: f64) -> f64 {
+    if !d.is_finite() {
+        return d;
+    }
+
+    let bits = d.to_bits();
+    if bits <= 0x0008_0000_0000_0000 {
+        // 0 < d <= 2^-1023: clamp to largest finite power of two (2^1023)
+        f64::from_bits(0x7fe0_0000_0000_0000)
+    } else if bits < 0x0010_0000_0000_0000 {
+        // 2^-1023 < d < 2^-1022: 2^1022
+        f64::from_bits(0x7fd0_0000_0000_0000)
+    } else if bits <= 0x7fd0_0000_0000_0000 {
+        // 2^-1022 <= d <= 2^1022: normal power of two in [2^-1022, 2^1022]
+        f64::from_bits((0x7fe0_0000_0000_0000 - bits) & 0x7ff0_0000_0000_0000)
+    } else if bits <= 0x7fe0_0000_0000_0000 {
+        // 2^1022 < d <= 2^1023: subnormal 2^-1023
+        f64::from_bits(0x0008_0000_0000_0000)
+    } else {
+        // 2^1023 < d <= f64::MAX: subnormal 2^-1024
+        f64::from_bits(0x0004_0000_0000_0000)
+    }
 }
 
 #[cfg(test)]

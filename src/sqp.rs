@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use crate::{
-    algebra::{Matrix, Vector, add, add_n, dot, dot_n, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, Cholesky, JacobiEquilibration, PivotingCholesky, backward_substitution, fixup_psd_matrix, regularize_matrix, unmodified_n}, simd::LoadStore,
+    algebra::{Matrix, Vector, add, add_n, dot, dot_n, l2_norm_n, mul, mul_n, scale_mul, sub, sum_n, sum_to_one}, cholesky::{self, Cholesky, SymmetricEquilibration, PivotingCholesky, backward_substitution, fixup_psd_matrix, regularize_matrix, unmodified_n}, simd::LoadStore,
 };
 
 pub trait Objective<S, const N: usize> {
@@ -141,7 +141,7 @@ pub fn solve_qp_search_direction<const N: usize>(
 
     let fixup = fixup_psd_matrix(&mut h);
 
-    let jacobi = JacobiEquilibration::new(&h, 1.0);
+    let jacobi = SymmetricEquilibration::new(&h, 1.0);
 
     jacobi.scale_matrix(&mut h);
     jacobi.scale_vector(&mut g);

@@ -3,7 +3,7 @@ use crate::algebra::{Matrix, Vector};
 // See Numerical Recipes, Chapter 11
 // This should be used for N <= 10
 // For larger N use QR
-pub fn eigenvals_jacobi<const N: usize>(m: &Matrix<N>, max_iter: u64) -> Option<Vector<N>> {
+pub fn eigenvals_jacobi<const N: usize>(m: &Matrix<N>, max_iter: NonZeroU64) -> Option<Vector<N>> {
     let mut d = [0.0; N];
 
     // A 2x2 matrix can be diagonalized in a single iteration
