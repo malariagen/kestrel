@@ -207,7 +207,11 @@ pub fn regularize_matrix<const N: usize>(a: &mut Matrix<N>, lambda: f64) {
     }
 }
 
-// Hmmm... perhaps consider eigenvalue clamping...
+// Hmmm... perhaps consider eigenvalue clamping... and/or Ruiz
+// Generally avoid equilibration unless you know a matrix is already
+// invertible, since you have no way of knowing if you're scaling
+// a rounding error close to a zero eigenvalue or not. For Cholesky
+// factorization probably not necessary (already stable wrt diagonal scaling).
 
 pub struct SymmetricEquilibration<const N: usize> {
     pub s: Vector<N>
@@ -215,10 +219,11 @@ pub struct SymmetricEquilibration<const N: usize> {
 
 impl<const N: usize> SymmetricEquilibration<N> {
     // This is Bunch's algorithm, modified to use diagonals sorted by magnitude
-    // instead of the in-order approach. It reduces to Jacobi equilibration on PSD
+    // instead of sequentially. It reduces to Jacobi equilibration on PSD
     // matrices but can also handle indefinite matrices.
     // https://dl.acm.org/doi/pdf/10.1145/321662.321670
-    // The equilibrated matrix will be of the form tilde(A) = SAS
+    // The equilibrated matrix will be of the form tilde(A) = SAS, and all non-zero
+    // diagonal elements will be within (0.25, 1.0]
     pub fn new(a: &mut Matrix<N>) -> Self {
         // Get diagonal indices sorted by decreasing absolute value of the diagonal
         let mut indices: [usize; N] = std::array::from_fn(|i| i);
@@ -233,10 +238,11 @@ impl<const N: usize> SymmetricEquilibration<N> {
                     d = t;
                 }
             }
-            // In the paper, Bunch checks if d == 0
             scale[i] = if d == 0.0 {
-                    0.0
+                0.0
             } else {
+                // Using a power of two means there is no rounding error
+                // when scaling (just shifts exponent)
                 let s = round_inv_pow_2(d);
                 // Scale the row and column of this diagonal
                 // The Bunch paper only does the lower triangle
@@ -332,7 +338,7 @@ fn calc_tolerance<const N: usize>(n: usize, a: &Matrix<N>) -> f64 {
     (n as f64) * (f64::EPSILON / 2.0) * max_diag
 }
 
-// Precondition: the matrix a is symmetric positive semidefinite
+// Pre-condition: diagonal elements of a are >= 0
 impl<const N: usize> PivotingCholesky<N> {
     // a is passed in mutably (and consumed) because we need to swap its rows and columns
     // during the factorization
@@ -397,6 +403,7 @@ impl<const N: usize> PivotingCholesky<N> {
             let d_j = a[j][j] - s_jj;
 
             // Guard in case d_j gets very small (prevent division by close to zero)
+            // This should match schur_d but may not due to rounding
             if d_j <= tol {
                 chol.rank = j;
                 return chol;
@@ -502,7 +509,7 @@ mod tests {
 
     #[test]
     fn test_round_pow_2() {
-        let in_out = vec![(1.0, 1.0), (10.0, 8.0), (-10.0, -8.0), (0.0, 0.0), (f64::INFINITY, f64::INFINITY)];
+        let in_out = vec![(1.0, 1.0), (10.0, 8.0), (16.0, 16.0), (0.0, 0.0), (f64::INFINITY, f64::INFINITY)];
 
         for (input, output) in in_out.iter() {
             assert_eq!(round_pow_2(*input), *output);

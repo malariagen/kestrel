@@ -141,9 +141,8 @@ pub fn solve_qp_search_direction<const N: usize>(
 
     let fixup = fixup_psd_matrix(&mut h);
 
-    let jacobi = SymmetricEquilibration::new(&h, 1.0);
+    let jacobi = SymmetricEquilibration::new(&mut h);
 
-    jacobi.scale_matrix(&mut h);
     jacobi.scale_vector(&mut g);
 
     // After equilibration, our choice of scaling factors ensures all diagonal elements are <= 1
